@@ -1,0 +1,34 @@
+# Pi-Krat : cave à vin (Google Sheets). Pas de port publié : accès via le nginx de la homepage (http://pikrat.home).
+services:
+  pikrat:
+    build: .
+    image: pikrat:local
+    container_name: pikrat
+    restart: unless-stopped
+    environment:
+      SPREADSHEET_ID: ${SPREADSHEET_ID:?à renseigner dans .env}
+      SHEET_NAME: Pi-Krat
+      GOOGLE_KEY_FILE: /run/secrets/service-account.json
+      HA_WEBHOOK_URL_FILE: /run/secrets/ha-webhook-url  # vide = alertes coupées
+      ALLOWED_HOSTS: pikrat.home,localhost,127.0.0.1
+      TZ: Europe/Paris
+      ALERT_HOUR: "9"
+    volumes:
+      - type: bind
+        source: ./secrets/service-account.json
+        target: /run/secrets/service-account.json
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ./secrets/ha-webhook-url
+        target: /run/secrets/ha-webhook-url
+        read_only: true
+        bind: { create_host_path: false }
+      - pikrat-data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+
+volumes:
+  pikrat-data:

@@ -1,2 +1,188 @@
-# pi-Krat
-wine cellar management designed to run on pi or other home servers. Database is a Google sheets and this can be interacted via Gemini including vocal mode
+# 🍷 Pi-Krat
+
+**La cave à vin du foyer, dans un Google Sheets, pilotable à la voix avec Gemini.**
+
+Pi-Krat est une petite application web auto-hébergée pour suivre sa cave à deux : combien de
+bouteilles, de quoi, et lesquelles boire avant la fin de leur garde. Toutes les données vivent dans
+**un Google Sheets qui vous appartient** : l'appli le lit et l'écrit, et Gemini peut le modifier
+depuis un téléphone (« j'ai ouvert le Riesling ce soir »).
+
+<p align="center">
+  <img src="docs/mobile.png" width="300" alt="Pi-Krat sur mobile : liste des vins, stock et alertes de garde">
+  &nbsp;&nbsp;
+  <img src="docs/repartition.png" width="300" alt="Répartition des bouteilles par type, région et millésime">
+</p>
+
+## Fonctionnalités
+
+- **Stock en un geste** : `−` / `+` sur chaque vin, annulation du dernier mouvement.
+- **Ajout et modification** de fiches : nom, type, région, millésime (ou `NM`), cépage, durée de garde.
+- **Alertes de garde** : badge « À boire » dès le 30/06 de la dernière année, « Garde dépassée » ensuite,
+  et un filtre dédié.
+- **Répartition** des bouteilles par type, par région et par millésime.
+- **Recherche** et filtres par type.
+- **Gemini** : la feuille étant la seule source, ce que Gemini y écrit apparaît dans l'appli au
+  rafraîchissement, et inversement.
+- **Notifications** (optionnel) : un message groupé quotidien via Home Assistant quand des vins
+  arrivent en fin de garde.
+- Thème clair / sombre, pensé pour le mobile.
+
+## Comment ça marche
+
+```
+ Téléphone ──► Pi-Krat (Python, ce dépôt) ──┐
+                                            ├──► Google Sheets « Cave » (la seule source)
+ Gemini (appli Android/web) ────────────────┘
+```
+
+- Aucune base de données : Pi-Krat lit la feuille à chaque affichage et la **relit juste avant chaque
+  écriture**, pour appliquer un mouvement au stock réel (pas à celui affiché il y a 5 minutes).
+- Accès à la feuille via un **compte de service** Google, avec qui la feuille est partagée.
+- Python standard + `google-auth`, aucun framework. Interface en HTML/CSS/JS sans build.
+
+## Format de la feuille
+
+Onglet **`Cave`**, en-têtes en ligne 1 (ordre libre, colonnes en plus ignorées) :
+
+| Nom | Type | Région | Année | Bouteilles | Cépage | Garde (ans) |
+|---|---|---|---|---|---|---|
+| Chablis 1er Cru | Blanc | Bourgogne | 2020 | 4 | Chardonnay | 6 |
+| Ruinart Blanc de Blancs | Champagne | Champagne | NM | 2 | Chardonnay | |
+
+- **Type** : Blanc, Rouge, Rosé, Champagne, Champagne rosé, Effervescent, Effervescent rosé,
+  Moelleux / liquoreux, Orange, Fortifié, Autre.
+- **Année** : 1900 à l'année en cours, ou `NM`. **Bouteilles** : 0 à 9999. **Garde** : vide ou 1 à 100.
+- **Un vin** = Nom + Type + Région + Année (casse, accents et espaces ignorés). Ajouter un vin existant
+  augmente son stock.
+- Une ligne n'est **jamais supprimée** : à 0 bouteille, elle reste.
+- Une ligne invalide, une formule ou un doublon est signalé « à vérifier » dans l'appli et n'est
+  **jamais modifié** par elle.
+- Fichier entièrement vide au premier lancement : Pi-Krat crée l'onglet et les en-têtes.
+
+## Installation
+
+Prérequis : Docker avec Compose, et un compte Google.
+
+### 1. Côté Google
+
+1. [Google Cloud Console](https://console.cloud.google.com/) : créer un projet, puis activer
+   **Google Sheets API** (APIs & Services > Library).
+2. IAM & Admin > **Service Accounts** : créer un compte (aucun rôle nécessaire), puis Keys > Add key >
+   **JSON**. Ne jamais publier ni commiter cette clé.
+3. Créer la feuille (ou en reprendre une au format ci-dessus) et la **partager en Éditeur** avec
+   l'adresse e-mail du compte de service.
+
+### 2. Sur le serveur
+
+```bash
+git clone https://github.com/Gauvainb/pi-krat.git && cd pi-krat
+cp .env.example .env                 # renseigner SPREADSHEET_ID (adresse de la feuille, entre /d/ et /edit)
+mkdir -m 700 secrets
+install -m 600 /chemin/vers/cle.json secrets/service-account.json
+touch secrets/ha-webhook-url         # vide = notifications désactivées
+sudo chown 10001:10001 secrets/*     # l'appli tourne avec l'uid 10001
+docker compose up -d --build
+```
+
+Le `docker-compose.yml` ne publie **aucun port** : il est prévu derrière un reverse proxy sur le même
+réseau Docker (`proxy_pass http://pikrat:8080`). Pour un accès direct, ajouter au service :
+
+```yaml
+    ports:
+      - "127.0.0.1:8080:8080"
+```
+
+et mettre dans `ALLOWED_HOSTS` le nom d'hôte utilisé dans le navigateur.
+
+> ⚠️ **Pas d'authentification.** Toute personne qui atteint l'appli peut lire et modifier la cave.
+> Gardez-la sur un réseau privé (LAN, Tailscale, VPN), jamais exposée sur Internet.
+
+### 3. Vérifier
+
+```bash
+docker compose ps                    # « healthy » après une minute environ
+docker compose logs --tail 20 pikrat
+```
+
+Écran « inaccessible » : API non activée, feuille non partagée, mauvaise clé ou droits du fichier clé
+(le journal donne le code HTTP). « Écriture bloquée » : en-têtes manquants ou en double dans la feuille.
+
+## Utiliser Gemini
+
+Gemini (appli Android ou web) sait modifier un Google Sheets. Pour qu'il le fasse bien, créer un
+**Gem** (Gemini > Gems > Nouveau Gem) avec par exemple :
+
+> Tu gères ma cave à vin, fichier Google Sheets « Pi-Krat », onglet « Cave » (une ligne par vin : Nom,
+> Type, Région, Année, Bouteilles, Cépage, Garde (ans)). Retrouve le vin par mots-clés ; si plusieurs
+> correspondent, demande lequel. « J'ai ouvert / bu » = retire 1 dans Bouteilles ; « j'ai acheté » =
+> ajoute ou crée la ligne. Ne supprime jamais de ligne, n'ajoute ni total ni section, ne touche aucune
+> autre colonne. Réponds en une ligne : « −1 [vin] [année], reste N ».
+
+Puis : *« J'ai ouvert le Chablis 2020 »*. À deux, partager la feuille et le Gem avec l'autre compte.
+
+Gemini peut se tromper de vin ou de fichier : nommez le fichier explicitement et gardez des noms de
+vin distinctifs. Ce qu'il casse apparaît « à vérifier » dans Pi-Krat plutôt que d'être écrasé.
+
+## Notifications de garde (optionnel, Home Assistant)
+
+Fin de garde au 31/12 de (millésime + garde) ; alerte dès le 30/06 de cette année. Un contrôle par jour
+à partir de `ALERT_HOUR`, un seul message groupé, une fois par vin et par échéance. Envoi raté :
+nouvel essai 15 minutes plus tard. Mémoire des envois : `/data/alerts.json` (volume `pikrat-data`).
+
+Dans Home Assistant, une automatisation déclenchée par webhook :
+
+```yaml
+alias: Pi-Krat - vins à boire
+mode: queued
+triggers:
+  - trigger: webhook
+    webhook_id: "<identifiant long et aléatoire>"
+    allowed_methods: [POST]
+    local_only: true
+actions:
+  - action: notify.mobile_app_<telephone>
+    data: {title: "{{ trigger.json.title }}", message: "{{ trigger.json.message }}"}
+```
+
+puis une ligne dans `secrets/ha-webhook-url` : `http://<ip-de-ha>:8123/api/webhook/<identifiant>`,
+et `docker compose restart pikrat`. L'adresse du webhook est traitée comme un secret.
+
+## Configuration
+
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `SPREADSHEET_ID` | identifiant de la feuille (obligatoire, via `.env`) | |
+| `GOOGLE_KEY_FILE` | clé JSON du compte de service (obligatoire) | |
+| `SHEET_NAME` | nom affiché dans l'appli | `Pi-Krat` |
+| `ALLOWED_HOSTS` | noms d'hôte acceptés (protection DNS rebinding) | `localhost,127.0.0.1` |
+| `HA_WEBHOOK_URL_FILE` | fichier contenant l'adresse du webhook ; vide : pas de notification | |
+| `STATE_FILE` | mémoire des alertes | `/data/alerts.json` |
+| `ALERT_HOUR`, `TZ` | heure du contrôle, fuseau | `9`, `Europe/Paris` |
+| `BIND`, `PORT` | écoute | `0.0.0.0`, `8080` |
+
+## Développement
+
+Aucune dépendance pour l'aperçu et les tests : une feuille simulée en mémoire remplace Google.
+
+```bash
+python3 -m pikrat.preview                     # http://127.0.0.1:8765/, données fictives
+python3 -m pikrat.preview --scenario probleme # lignes à vérifier (invalide + doublon)
+python3 -m pikrat.preview --scenario vide     # fichier vierge
+python3 -m pikrat.preview --scenario entete   # en-tête manquant, écriture bloquée
+python3 -m pikrat.preview --scenario panne    # feuille inaccessible
+python3 -m pikrat.preview --alerte            # affiche le message d'alerte, n'envoie rien
+
+python3 -m unittest discover -s tests -t .    # un test est ignoré sans google-auth
+```
+
+Organisation : `cellar.py` (règles métier pures), `service.py` (opérations, verrou, relecture avant
+écriture), `sheets.py` (API Sheets + feuille simulée), `server.py` (API JSON + fichiers statiques),
+`alerts.py` (contrôle de garde), `static/` (interface).
+
+## Limites connues
+
+- Une modification faite dans la feuille (Gemini, à la main) **pendant** la fraction de seconde entre
+  la relecture et l'écriture de l'appli peut être écrasée. Les téléphones entre eux sont protégés.
+- Quota de l'API Sheets : 60 lectures par minute pour le compte de service (un mouvement en coûte deux).
+- « Annuler » ne porte que sur le dernier mouvement de l'appareil et est perdu au redémarrage.
+- Pas de suppression de vin depuis l'appli (le passer à 0, ou supprimer la ligne dans la feuille).
