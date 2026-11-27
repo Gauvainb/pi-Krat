@@ -101,6 +101,19 @@ class Api(unittest.TestCase):
             self.assertEqual(status, expected, path)
         self.assertIn("default-src 'self'", self.call("GET", "/")[2].getheader("Content-Security-Policy"))
 
+    def test_a_client_leaving_early_is_not_an_internal_error(self):
+        class Gone:
+            def write(self, data):
+                raise BrokenPipeError
+
+        handler = self.server.RequestHandlerClass.__new__(self.server.RequestHandlerClass)
+        handler.wfile, handler.client_address = Gone(), ("127.0.0.1", 0)
+        handler.request_version, handler.requestline, handler.command = "HTTP/1.1", "GET /api/wines HTTP/1.1", "GET"
+        with self.assertLogs("pikrat.server", "INFO") as logs:
+            handler._guard(lambda: {"ok": True})
+        self.assertTrue(handler.close_connection)
+        self.assertFalse([line for line in logs.output if line.startswith("ERROR")], logs.output)
+
 
 if __name__ == "__main__":
     unittest.main()

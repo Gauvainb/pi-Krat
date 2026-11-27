@@ -70,8 +70,12 @@ def make_server(address, service, allowed_hosts, sheet_name, sheet_url=None):
             self.send_header("Content-Security-Policy",
                              "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; "
                              "base-uri 'none'; form-action 'self'")
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.end_headers()
+                self.wfile.write(body)
+            except ConnectionError:  # page fermée ou rechargée avant la fin : rien à signaler
+                self.close_connection = True
+                log.info("%s a fermé la connexion avant la réponse", self.address_string())
 
         def _json(self, code, payload):
             self._send(code, json.dumps(payload, ensure_ascii=False).encode(), "application/json; charset=utf-8")
