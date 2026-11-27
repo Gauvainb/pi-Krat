@@ -186,3 +186,9 @@ Organisation : `cellar.py` (règles métier pures), `service.py` (opérations, v
 - Quota de l'API Sheets : 60 lectures par minute pour le compte de service (un mouvement en coûte deux).
 - « Annuler » ne porte que sur le dernier mouvement de l'appareil et est perdu au redémarrage.
 - Pas de suppression de vin depuis l'appli (le passer à 0, ou supprimer la ligne dans la feuille).
+
+## Licence
+
+[PolyForm Noncommercial 1.0.0](LICENSE) : vous pouvez lire, installer, modifier et utiliser Pi-Krat
+pour un usage personnel ou non commercial. Tout usage commercial (revente, service payant,
+intégration dans un produit vendu) est réservé à l'auteur ; contactez-le via GitHub pour en discuter.
