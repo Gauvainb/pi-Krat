@@ -1,4 +1,4 @@
-# Pi-Krat : cave à vin (Google Sheets). Accès : http://pikrat.home (nginx de la homepage) ou port 8090 (Tailscale).
+# Pi-Krat : cave à vin sur Google Sheets. Réglages dans .env (voir .env.example).
 services:
   pikrat:
     build: .
@@ -10,11 +10,11 @@ services:
       SHEET_NAME: Pi-Krat
       GOOGLE_KEY_FILE: /run/secrets/service-account.json
       HA_WEBHOOK_URL_FILE: /run/secrets/ha-webhook-url  # vide = alertes coupées
-      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-pikrat.home,localhost,127.0.0.1}
-      TZ: Europe/Paris
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      TZ: ${TZ:-Europe/Paris}
       ALERT_HOUR: "9"
     ports:
-      - "8090:8080"  # accès direct (Tailscale) : http://<serveur>:8090
+      - "${PIKRAT_PORT:-127.0.0.1:8080}:8080"  # défaut : cette machine seulement (pas d'authentification)
     volumes:
       - type: bind
         source: ./secrets/service-account.json

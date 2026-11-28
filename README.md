@@ -10,22 +10,27 @@ depuis un téléphone (« j'ai ouvert le Riesling ce soir »).
 <p align="center">
   <img src="docs/mobile.png" width="300" alt="Pi-Krat sur mobile : liste des vins, stock et alertes de garde">
   &nbsp;&nbsp;
+  <img src="docs/fiche.png" width="300" alt="Fiche d'un vin : type, région, plusieurs cépages, garde">
+  &nbsp;&nbsp;
   <img src="docs/repartition.png" width="300" alt="Répartition des bouteilles par type, région et millésime">
 </p>
 
 ## Fonctionnalités
 
 - **Stock en un geste** : `−` / `+` sur chaque vin, annulation du dernier mouvement.
-- **Ajout et modification** de fiches : nom, type, région, millésime (ou `NM`), cépage, durée de garde.
+- **Ajout et modification** de fiches : nom, type, région, millésime (ou `NM`), cépages, durée de garde.
+- **Saisie assistée** : suggestions de régions et de cépages (principaux cépages français + ceux
+  déjà dans la feuille), plusieurs cépages par vin.
+- **Suppression** d'un vin depuis sa fiche, avec confirmation, même à 0 bouteille.
 - **Alertes de garde** : badge « À boire » dès le 30/06 de la dernière année, « Garde dépassée » ensuite,
   et un filtre dédié.
-- **Répartition** des bouteilles par type, par région et par millésime.
+- **Répartition** des bouteilles par type, par région et par millésime (graphique en anneau).
 - **Recherche** et filtres par type.
 - **Gemini** : la feuille étant la seule source, ce que Gemini y écrit apparaît dans l'appli au
   rafraîchissement, et inversement.
 - **Notifications** (optionnel) : un message groupé quotidien via Home Assistant quand des vins
   arrivent en fin de garde.
-- Thème clair / sombre, pensé pour le mobile.
+- Thème clair / sombre, pensé pour le mobile ; polices embarquées, aucune ressource externe.
 
 ## Comment ça marche
 
@@ -52,9 +57,11 @@ Onglet **`Cave`**, en-têtes en ligne 1 (ordre libre, colonnes en plus ignorées
 - **Type** : Blanc, Rouge, Rosé, Champagne, Champagne rosé, Effervescent, Effervescent rosé,
   Moelleux / liquoreux, Orange, Fortifié, Autre.
 - **Année** : 1900 à l'année en cours, ou `NM`. **Bouteilles** : 0 à 9999. **Garde** : vide ou 1 à 100.
+- **Cépage** : texte libre ; plusieurs cépages séparés par des virgules (`Syrah, Grenache`).
 - **Un vin** = Nom + Type + Région + Année (casse, accents et espaces ignorés). Ajouter un vin existant
   augmente son stock.
-- Une ligne n'est **jamais supprimée** : à 0 bouteille, elle reste.
+- À 0 bouteille, une ligne **reste** (vin épuisé). On la supprime depuis sa fiche, après confirmation ;
+  la suppression est refusée si la ligne a changé entre-temps (autre téléphone, Gemini).
 - Une ligne invalide, une formule ou un doublon est signalé « à vérifier » dans l'appli et n'est
   **jamais modifié** par elle.
 - Fichier entièrement vide au premier lancement : Pi-Krat crée l'onglet et les en-têtes.
@@ -84,15 +91,16 @@ sudo chown 10001:10001 secrets/*     # l'appli tourne avec l'uid 10001
 docker compose up -d --build
 ```
 
-Le `docker-compose.yml` ne publie **aucun port** : il est prévu derrière un reverse proxy sur le même
-réseau Docker (`proxy_pass http://pikrat:8080`). Pour un accès direct, ajouter au service :
+L'appli répond alors sur **http://localhost:8080**, depuis cette machine seulement. Pour l'ouvrir
+depuis les téléphones (réseau local, Tailscale, VPN), dans `.env` :
 
-```yaml
-    ports:
-      - "127.0.0.1:8080:8080"
+```bash
+PIKRAT_PORT=8080                                   # toutes les interfaces (ou <ip>:8080)
+ALLOWED_HOSTS=localhost,127.0.0.1,192.168.1.20     # le nom ou l'IP tapé dans le navigateur
 ```
 
-et mettre dans `ALLOWED_HOSTS` le nom d'hôte utilisé dans le navigateur.
+puis `docker compose up -d`. Derrière un reverse proxy sur le même réseau Docker :
+`proxy_pass http://pikrat:8080`, avec son nom d'hôte dans `ALLOWED_HOSTS`.
 
 > ⚠️ **Pas d'authentification.** Toute personne qui atteint l'appli peut lire et modifier la cave.
 > Gardez-la sur un réseau privé (LAN, Tailscale, VPN), jamais exposée sur Internet.
@@ -154,7 +162,8 @@ et `docker compose restart pikrat`. L'adresse du webhook est traitée comme un s
 | `SPREADSHEET_ID` | identifiant de la feuille (obligatoire, via `.env`) | |
 | `GOOGLE_KEY_FILE` | clé JSON du compte de service (obligatoire) | |
 | `SHEET_NAME` | nom affiché dans l'appli | `Pi-Krat` |
-| `ALLOWED_HOSTS` | noms d'hôte acceptés (protection DNS rebinding) | `localhost,127.0.0.1` |
+| `PIKRAT_PORT` | adresse publiée par Docker (`.env`) | `127.0.0.1:8080` |
+| `ALLOWED_HOSTS` | noms d'hôte acceptés (protection DNS rebinding, `.env`) | `localhost,127.0.0.1` |
 | `HA_WEBHOOK_URL_FILE` | fichier contenant l'adresse du webhook ; vide : pas de notification | |
 | `STATE_FILE` | mémoire des alertes | `/data/alerts.json` |
 | `ALERT_HOUR`, `TZ` | heure du contrôle, fuseau | `9`, `Europe/Paris` |
