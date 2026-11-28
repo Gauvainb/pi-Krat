@@ -24,7 +24,8 @@ depuis un téléphone (« j'ai ouvert le Riesling ce soir »).
 - **Suppression** d'un vin depuis sa fiche, avec confirmation, même à 0 bouteille.
 - **Alertes de garde** : badge « À boire » dès le 30/06 de la dernière année, « Garde dépassée » ensuite,
   et un filtre dédié.
-- **Répartition** des bouteilles par type, par région et par millésime (graphique en anneau).
+- **Répartition** des bouteilles par type et par millésime (graphique en anneau), et par région sur une
+  carte de France des régions viticoles : touchez une ligne ou une région pour la situer (hors France : « Autre »).
 - **Export / import** : la cave dans un fichier daté (sauvegarde, changement d'appareil) ;
   import en fusion (les bouteilles s'additionnent) ou en remplacement, fichier vérifié en entier avant
   toute écriture.
@@ -221,6 +222,11 @@ Organisation : `cellar.py` (règles métier pures), `service.py` (opérations, v
 - Pas de suppression de vin depuis l'appli (le passer à 0, ou supprimer la ligne dans la feuille).
 
 ## Licence
+
+Carte des régions : contours des départements Admin Express (IGN), via
+[france-geojson](https://github.com/gregoiredavid/france-geojson), [Licence ouverte Etalab](https://www.etalab.gouv.fr/licence-ouverte-open-licence) ;
+regénérée par `outils/carte-regions.py`.
+
 
 [PolyForm Noncommercial 1.0.0](LICENSE) : vous pouvez lire, installer, modifier et utiliser Pi-Krat
 pour un usage personnel ou non commercial. Tout usage commercial (revente, service payant,
