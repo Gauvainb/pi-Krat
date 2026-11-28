@@ -5,6 +5,7 @@ import { OTHER, WINE_REGIONS, regionOf } from "./regions.js";
 import { serverStore } from "./store-server.js";
 import { fileStorage, localStore } from "./store-local.js";
 import { isNative, plugin } from "./native.js";
+import { notification, planAlerts } from "./alerts.js";
 
 // Même interface, deux sources : la feuille du serveur (installation locale) ou la cave du téléphone
 // (fichier dans l'APK, stockage du navigateur dans l'aperçu).
@@ -105,6 +106,7 @@ async function load() {
     sheetName = snapshot.sheet_name;
     syncedAt = Date.now();
     render();
+    scheduleAlerts();
   } catch (error) {
     if (sequence !== loadSequence) return;
     if (error.payload && error.payload.state === "setup") showSetup();
@@ -202,6 +204,70 @@ async function finishSetup(event) {
     $("setupSubmit").disabled = false;
     $("setupSubmit").textContent = "Connecter ma cave";
   }
+}
+
+// Alertes de garde (APK) : recalculées après chaque lecture, au plus toutes les 2 s (clics rapides).
+const ALERTS_KEY = "pikrat-alertes";
+let alertsTimer = null;
+
+function scheduleAlerts() {
+  if (!LOCAL || !isNative()) return;
+  clearTimeout(alertsTimer);
+  alertsTimer = setTimeout(runAlerts, 2000);
+}
+
+// Un seul calcul à la fois : deux calculs simultanés pendant la demande d'autorisation se
+// marchaient dessus (l'un sans le dernier vin, l'autre noté « refusé »). Une demande arrivée
+// pendant un calcul relance un calcul avec la cave la plus récente.
+let alertsRunning = false;
+let alertsAgain = false;
+
+async function runAlerts() {
+  if (alertsRunning) {
+    alertsAgain = true;
+    return;
+  }
+  alertsRunning = true;
+  try {
+    do {
+      alertsAgain = false;
+      if (data) await syncAlerts(data.wines);
+    } while (alertsAgain);
+  } catch (error) {
+    console.error("alertes", error);
+  } finally {
+    alertsRunning = false;
+  }
+}
+
+async function syncAlerts(wines) {
+  const saved = JSON.parse(localStorage.getItem(ALERTS_KEY) || "{}");
+  if (saved.refused) return;  // notifications refusées : on ne redemande pas à chaque ouverture
+  const plan = planAlerts(wines, new Date(), saved);
+  const ln = await plugin("LocalNotifications");
+  const pending = (await ln.getPending()).notifications;
+  if (pending.length) await ln.cancel({ notifications: pending.map((n) => ({ id: n.id })) });
+  if (!plan.immediate.length && !plan.reminders.length) {
+    localStorage.setItem(ALERTS_KEY, JSON.stringify(plan.state));
+    return;
+  }
+  let permission = await ln.checkPermissions();
+  if (permission.display !== "granted") permission = await ln.requestPermissions();
+  if (permission.display !== "granted") {
+    localStorage.setItem(ALERTS_KEY, JSON.stringify({ ...saved, refused: true }));
+    return;
+  }
+  const toSend = (items, id, at) => {
+    const { title, body } = notification(items);
+    // isExactNotification: false : « vers 9 h » suffit. Par défaut, le plugin exige une alarme exacte
+    // et ouvre les Réglages d'Android (« Alarmes et rappels ») si l'autorisation manque.
+    return { id, title, body, largeBody: body, isExactNotification: false, ...(at ? { schedule: { at } } : {}) };
+  };
+  await ln.schedule({ notifications: [
+    ...(plan.immediate.length ? [toSend(plan.immediate, plan.todayId)] : []),
+    ...plan.reminders.map((r) => toSend(r.wines, r.id, r.at)),
+  ] });
+  localStorage.setItem(ALERTS_KEY, JSON.stringify(plan.state));
 }
 
 function ago(time) {
