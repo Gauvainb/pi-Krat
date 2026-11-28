@@ -884,7 +884,7 @@ async function toggleAlerts() {
         renderSettings();
         return showToast("Notifications refusées par Android");
       }
-      if (data) await syncAlerts(data.wines);
+      await runAlerts();
       showToast("Notifications de garde activées");
     } else {
       await cancelReminders(ln);
