@@ -3,6 +3,7 @@
 //   tabs() -> [titres]          values(titre) -> [[cellules]]
 //   addTab(titre)               writeHeader(titre, [textes])
 //   writeCells(titre, [[ligne, colonne, valeur]])   appendRow(titre, [valeurs])   deleteRow(titre, ligne)
+//   writeAll(titre, [[cellules]])  : remplace tout l'onglet en une écriture (import)
 import * as cellar from "./cellar.js";
 
 const MAX_MOVEMENTS = 500;
@@ -176,6 +177,53 @@ export class CellarService {
       }
       if (cells.length) await this.sheet.writeCells(cellar.TAB, cells);
       return { name: wine.name, changed: cells.length };
+    });
+  }
+
+  /**
+   * Importe des vins déjà validés (cellar.readImport), en une seule écriture.
+   * « merge » : ajoute les bouteilles aux vins de même identité, crée les autres.
+   * « replace » : la cave ne contient plus que ces vins (les colonnes en plus de la feuille sont gardées).
+   */
+  importWines(wines, mode) {
+    if (mode !== "merge" && mode !== "replace") return Promise.reject(new Refused("Mode d'import inconnu.", 400));
+    return this.locked(async () => {
+      const sheet = await this.read();
+      const values = await this.sheet.values(cellar.TAB);
+      const lineOf = (wine) => {
+        const line = new Array(sheet.width).fill("");
+        for (const [field, column] of Object.entries(sheet.columns)) line[column] = wine[field] ?? "";
+        return line;
+      };
+      let added = 0;
+      let updated = 0;
+      let result;
+      if (mode === "replace") {
+        result = [values[0], ...wines.map(lineOf)];
+        added = wines.length;
+      } else {
+        const blocked = wines.find((w) => sheet.problems.some((p) => p.wineId === cellar.idOf(w)));
+        if (blocked) throw new Refused(`« ${blocked.name} » figure sur une ligne à vérifier : corrigez-la d'abord.`);
+        result = values.map((line) => [...line]);
+        const rows = new Map(sheet.rows.map((r) => [cellar.idOf(r.wine), r]));
+        for (const wine of wines) {
+          const row = rows.get(cellar.idOf(wine));
+          if (row) {
+            const total = row.wine.bottles + wine.bottles;
+            if (total > cellar.MAX_BOTTLES) throw new Refused(`« ${wine.name} » dépasserait ${cellar.MAX_BOTTLES} bouteilles.`);
+            const line = result[row.number - 1];
+            while (line.length <= sheet.columns.bottles) line.push("");
+            line[sheet.columns.bottles] = total;
+            updated += 1;
+          } else {
+            result.push(lineOf(wine));
+            added += 1;
+          }
+        }
+      }
+      await this.sheet.writeAll(cellar.TAB, result);
+      this.movements.clear(); // les « Annuler » en attente ne correspondent plus à rien
+      return { added, updated, bottles: wines.reduce((sum, w) => sum + w.bottles, 0) };
     });
   }
 

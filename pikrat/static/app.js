@@ -1,4 +1,5 @@
 // Aucune donnée de la cave n'est injectée en HTML : tout passe par textContent.
+import { ImportError, readImport } from "./cellar.js";
 import { serverStore } from "./store-server.js";
 import { localStore } from "./store-local.js";
 
@@ -93,7 +94,7 @@ function showError(payload) {
       ? `Feuille « ${sheetName} » : ${payload.error}. Rien n'est modifié tant que la feuille n'est pas corrigée.`
       : `Impossible de joindre la feuille Google Sheets « ${sheetName} ». Veuillez vérifier la connexion ou les autorisations.`;
   $("errorLast").textContent = syncedAt ? `Dernière synchronisation réussie : ${ago(syncedAt)}` : "";
-  for (const id of ["statsCard", "breakdownBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
+  for (const id of ["statsCard", "breakdownBtn", "cellarBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
   toggleBreakdown(false);
   $("viewEmpty").classList.remove("active");
   $("viewSetup").hidden = true;
@@ -108,7 +109,7 @@ let setupKey = null;
 
 function showSetup() {
   data = null;
-  for (const id of ["errorBanner", "statsCard", "breakdownBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
+  for (const id of ["errorBanner", "statsCard", "breakdownBtn", "cellarBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
   $("viewEmpty").classList.remove("active");
   $("viewError").classList.remove("active");
   $("viewSetup").hidden = false;
@@ -187,6 +188,7 @@ function render() {
   $("viewList").hidden = empty;
   $("statsCard").hidden = empty;
   $("breakdownBtn").hidden = empty;
+  $("cellarBtn").hidden = false;
   if (empty) toggleBreakdown(false);
   $("fabAdd").hidden = empty;
   renderHistory(empty);
@@ -609,6 +611,78 @@ function save(event) {
   }
 }
 
+// Ma cave : export / import. La validation complète du fichier a lieu avant toute écriture.
+let importing = null; // contenu JSON du fichier choisi, en attente du choix « fusionner / remplacer »
+
+function toggleCellar(open) {
+  $("cellarModal").classList.toggle("open", open);
+  $("importConfirm").hidden = true;
+  $("importError").hidden = true;
+  $("importFile").value = "";
+  importing = null;
+  if (open) $("cellarSheet").focus({ preventScroll: true });
+}
+
+function importMessage(text) {
+  hideToast();
+  $("importConfirm").hidden = true;
+  $("importError").textContent = text;
+  $("importError").hidden = false;
+}
+
+async function exportCellar() {
+  try {
+    const file = await store.exportCave();
+    const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
+    const link = el("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `pikrat-cave-${file.exported}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    showToast(`Cave exportée : ${plural(file.wines.length, "vin")}`);
+  } catch (error) {
+    importMessage(error.payload ? error.payload.error : "Export impossible : cave inaccessible.");
+  }
+}
+
+async function chooseImport() {
+  const file = $("importFile").files[0];
+  if (!file || !data) return;
+  $("importError").hidden = true;
+  let wines;
+  try {
+    importing = JSON.parse(await file.text());
+    wines = readImport(importing, data.today);
+  } catch (error) {
+    importing = null;
+    return importMessage(error instanceof ImportError ? error.message : "Ce fichier n'est pas une cave Pi-Krat.");
+  }
+  const bottles = wines.reduce((sum, w) => sum + w.bottles, 0);
+  const current = data.wines.length;
+  $("importText").textContent = `Ce fichier contient ${plural(wines.length, "vin")} (${plural(bottles, "bouteille")}).`
+    + (current ? ` Votre cave en a ${current} : les ajouter, ou remplacer votre cave par ce fichier ?` : "");
+  const choice = (label, mode, className) => {
+    const button = el("button", className, label);
+    button.type = "button";
+    button.addEventListener("click", () => runImport(mode));
+    return button;
+  };
+  $("importChoices").replaceChildren(...(current
+    ? [choice("Ajouter à ma cave", "merge", "btn-primary"), choice(`Remplacer (${plural(current, "vin")} effacé${current > 1 ? "s" : ""})`, "replace", "btn-danger")]
+    : [choice("Importer", "replace", "btn-primary")]));
+  $("importConfirm").hidden = false;
+}
+
+function runImport(mode) {
+  const file = importing;
+  write(() => store.importCave(file, mode), (result) => {
+    toggleCellar(false);
+    setLastMove(null);
+    showToast(`Import terminé : ${plural(result.added, "vin")} ajouté${result.added > 1 ? "s" : ""}`
+      + (result.updated ? `, ${result.updated} complété${result.updated > 1 ? "s" : ""}` : ""));
+  }, (message) => importMessage(message));
+}
+
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#1d1b1e" : "#ebe6df";
@@ -628,9 +702,17 @@ document.addEventListener("click", (event) => {
   else undo();
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") { closeModal(); toggleBreakdown(false); }
+  if (event.key === "Escape") { closeModal(); toggleBreakdown(false); toggleCellar(false); }
 });
 $("syncBtn").addEventListener("click", load);
+$("cellarBtn").addEventListener("click", () => toggleCellar(true));
+$("cellarModal").addEventListener("click", (event) => {
+  if (event.target === $("cellarModal") || event.target.closest("[data-close-cellar]")) toggleCellar(false);
+});
+$("exportBtn").addEventListener("click", exportCellar);
+$("importBtn").addEventListener("click", () => $("importFile").click());
+$("importFile").addEventListener("change", chooseImport);
+$("importZone").hidden = !store.importCave;  // installation locale : import côté serveur à venir (PK-1.6)
 $("breakdownBtn").addEventListener("click", () => toggleBreakdown(true));
 document.querySelector("[data-close-breakdown]").addEventListener("click", () => toggleBreakdown(false));
 for (const step of document.querySelectorAll("[data-step]")) {

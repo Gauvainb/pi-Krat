@@ -1,5 +1,6 @@
 // Source « installation locale » : la cave Google Sheets, lue et écrite par le serveur Pi-Krat.
 // Mêmes fonctions et mêmes réponses que store-local.js.
+import { exportCave } from "./cellar.js";
 
 /** Appel JSON au serveur. Erreur : `status` HTTP et `payload` (corps JSON) si le serveur a répondu. */
 export async function api(method, path, body) {
@@ -29,5 +30,6 @@ export function serverStore() {
     remove: (id, seen) => api("DELETE", `/api/wines/${id}`, { seen }),
     undo: (movement) => api("POST", `/api/movements/${movement}/undo`, {}),
     setup: (body) => api("POST", "/api/setup", body),
+    exportCave: async () => exportCave(await api("GET", "/api/wines")),
   };
 }

@@ -194,3 +194,67 @@ export function gardeOf(wine, today) {
   else if (today >= `${end}-06-30`) status = "soon";
   return { status, endYear: end };
 }
+
+// Fichier d'échange (export / import) : les 7 champs de chaque vin, avec un format et une version.
+export const EXPORT_FORMAT = "pikrat-cave";
+export const EXPORT_VERSION = 1;
+export const MAX_IMPORT = 5000;
+
+/** Fichier à exporter, à partir d'un instantané (les lignes à vérifier n'en font pas partie). */
+export function exportCave(snapshot) {
+  return {
+    format: EXPORT_FORMAT,
+    version: EXPORT_VERSION,
+    exported: snapshot.today,
+    wines: snapshot.wines.map((w) => Object.fromEntries(FIELDS.map((f) => [f, w[f] ?? null]))),
+  };
+}
+
+/** Fichier illisible ou invalide : rien n'est importé. */
+export class ImportError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "ImportError";
+  }
+}
+
+/**
+ * Valide un fichier importé, en entier, avant toute écriture. Accepte l'export de Pi-Krat et la
+ * réponse de GET /api/wines du serveur (mêmes vins, champs en plus ignorés).
+ */
+export function readImport(data, today) {
+  if (typeof data !== "object" || data === null || Array.isArray(data) || !Array.isArray(data.wines)) {
+    throw new ImportError("Ce fichier n'est pas une cave Pi-Krat.");
+  }
+  if ("format" in data && (data.format !== EXPORT_FORMAT || data.version !== EXPORT_VERSION)) {
+    throw new ImportError("Ce fichier vient d'une version de Pi-Krat que cette appli ne sait pas lire.");
+  }
+  if (data.wines.length > MAX_IMPORT) throw new ImportError(`Plus de ${MAX_IMPORT} vins : fichier refusé.`);
+  const wines = [];
+  const problems = [];
+  const seen = new Map();
+  data.wines.forEach((item, index) => {
+    const label = `Vin n° ${index + 1}${item && typeof item.name === "string" ? ` (« ${item.name} »)` : ""}`;
+    if (typeof item !== "object" || item === null || Array.isArray(item)) {
+      problems.push(`${label} : illisible`);
+      return;
+    }
+    const { wine, errors } = parseFields(item, today);
+    if (!wine) {
+      problems.push(`${label} : ${errors.join(" ; ")}`);
+      return;
+    }
+    const id = idOf(wine);
+    if (seen.has(id)) {
+      problems.push(`${label} : même vin (Nom, Type, Région, Année) que le vin n° ${seen.get(id)}`);
+      return;
+    }
+    seen.set(id, index + 1);
+    wines.push(wine);
+  });
+  if (problems.length) {
+    const more = problems.length > 5 ? ` (et ${problems.length - 5} autre(s))` : "";
+    throw new ImportError(`Fichier refusé, rien n'a été importé. ${problems.slice(0, 5).join(". ")}${more}.`);
+  }
+  return wines;
+}
