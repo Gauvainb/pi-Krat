@@ -1338,6 +1338,25 @@ function restoreScreen() {
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveScreen(); });
 window.addEventListener("pagehide", saveScreen);
 
+// --- Tuto de la première ouverture (appli) : 3 écrans, « Passer » à tout moment ------------------
+const TUTO_KEY = "pikrat-tuto";
+
+function showTuto(step) {
+  const slides = document.querySelectorAll(".tuto-slide");
+  if (step >= slides.length) {
+    localStorage.setItem(TUTO_KEY, "vu");
+    $("tutoView").hidden = true;
+    return;
+  }
+  slides.forEach((slide, i) => { slide.hidden = i !== step; });
+  document.querySelectorAll(".tuto-dots span").forEach((dot, i) => dot.classList.toggle("on", i === step));
+  $("tutoView").setAttribute("aria-labelledby", `tutoTitle${step}`);
+  $("tutoNext").textContent = step === slides.length - 1 ? "C'est parti" : "Suivant";
+  $("tutoNext").onclick = () => showTuto(step + 1);
+  $("tutoView").hidden = false;
+}
+$("tutoSkip").addEventListener("click", () => showTuto(Infinity));
+
 async function start() {
   if (LOCAL) {
     try {
@@ -1349,5 +1368,6 @@ async function start() {
   applySourceTexts();
   await load();
   restoreScreen();
+  if (LOCAL && !localStorage.getItem(TUTO_KEY)) showTuto(0);
 }
 start();
