@@ -34,7 +34,9 @@ jobs:
           KEYSTORE: ${{ secrets.ANDROID_TEST_KEYSTORE }}
         run: |
           if [ -n "$KEYSTORE" ]; then
-            mkdir -p ~/.android && printf '%s' "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
+            printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/pikrat-test.keystore"
+            keytool -list -keystore "$RUNNER_TEMP/pikrat-test.keystore" -storepass android -alias androiddebugkey >/dev/null
+            echo "PIKRAT_TEST_KEYSTORE=$RUNNER_TEMP/pikrat-test.keystore" >> "$GITHUB_ENV"
           else
             echo "::warning::secret ANDROID_TEST_KEYSTORE absent : clé de test aléatoire, mise à jour impossible sans désinstaller"
           fi
