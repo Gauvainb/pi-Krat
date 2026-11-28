@@ -120,8 +120,10 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
    « à l'instant » : la carte garde exactement sa hauteur. */
 .undo-slot { display: block; }
 .stats-card.undoing .sync-time { display: none; }
-.stats-card.undoing .stats-side { align-items: stretch; }  /* Annuler et Synchro de même largeur */
-.stats-card.undoing .stats-side .sync-btn { justify-content: center; }
+/* Largeur fixe, la même pour les deux, en permanence : « Synchro » ne bouge ni ne s'ajuste jamais
+   quand « Annuler » apparaît (qui ne grandit qu'au-delà de deux chiffres). */
+.stats-side .sync-btn { width: 122px; justify-content: center; }
+.stats-side .undo-btn { width: auto; min-width: 122px; }
 .undo-btn { position: relative; overflow: hidden; isolation: isolate; color: var(--gold); }
 .undo-net { font-weight: 500; font-variant-numeric: tabular-nums; }
 /* Le fond de la pilule se vide de droite à gauche en 10 s, derrière le texte (qui reste centré). */
