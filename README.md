@@ -1,11 +1,19 @@
 # 🍷 Pi-Krat
 
-**La cave à vin du foyer, dans un Google Sheets, pilotable à la voix avec Gemini.**
+**La cave à vin du foyer, sur votre téléphone ou dans un Google Sheets, pilotable à la voix avec Gemini.**
 
-Pi-Krat est une petite application web auto-hébergée pour suivre sa cave à deux : combien de
-bouteilles, de quoi, et lesquelles boire avant la fin de leur garde. Toutes les données vivent dans
-**un Google Sheets qui vous appartient** : l'appli le lit et l'écrit, et Gemini peut le modifier
-depuis un téléphone (« j'ai ouvert le Riesling ce soir »).
+Pi-Krat suit la cave de la maison : combien de bouteilles, de quoi, et lesquelles boire avant la fin
+de leur garde. Deux éditions, la même interface :
+
+- **[Application Android](#application-android)** : rien à installer d'autre. La cave reste sur le
+  téléphone, ou vit dans **un Google Sheets qui vous appartient**, partagé avec un proche par QR code.
+- **[Installation à la maison](#installation-à-la-maison)** (Docker) : un petit serveur sur votre
+  réseau, la cave dans votre Google Sheets, des alertes via Home Assistant.
+
+Dans les deux cas, avec Google Sheets, Gemini peut modifier la cave depuis un téléphone
+(« j'ai ouvert le Riesling ce soir »).
+
+**Dernière version : [v1.0](https://github.com/Gauvainb/pi-Krat/releases/latest).**
 
 <p align="center">
   <img src="docs/mobile.png" width="300" alt="Pi-Krat sur mobile : liste des vins, stock et alertes de garde">
@@ -17,7 +25,8 @@ depuis un téléphone (« j'ai ouvert le Riesling ce soir »).
 
 ## Fonctionnalités
 
-- **Stock en un geste** : `−` / `+` sur chaque vin, annulation du dernier mouvement.
+- **Stock en un geste** : `−` / `+` sur chaque vin. « Annuler » (10 s) défait toute la série de clics
+  sur un même vin, sans rien décaler à l'écran.
 - **Ajout et modification** de fiches : nom, type, région, millésime (ou `NM`), cépages, durée de garde.
 - **Saisie assistée** : suggestions de régions et de cépages (principaux cépages français + ceux
   déjà dans la feuille), plusieurs cépages par vin.
@@ -32,22 +41,52 @@ depuis un téléphone (« j'ai ouvert le Riesling ce soir »).
 - **Recherche** et filtres par type.
 - **Gemini** : la feuille étant la seule source, ce que Gemini y écrit apparaît dans l'appli au
   rafraîchissement, et inversement.
-- **Notifications** (optionnel) : un message groupé quotidien via Home Assistant quand des vins
-  arrivent en fin de garde.
+- **Notifications de fin de garde** : sur le téléphone (appli Android, même fermée), ou un message
+  groupé quotidien via Home Assistant (installation à la maison).
+- **Partage par QR code** (appli Android, Google Sheets) : un proche scanne le code affiché sur votre
+  téléphone et retrouve la même cave, sans aucun réglage.
 - Thème clair / sombre, pensé pour le mobile ; polices embarquées, aucune ressource externe.
 
 ## Comment ça marche
 
 ```
- Téléphone ──► Pi-Krat (Python, ce dépôt) ──┐
-                                            ├──► Google Sheets « Cave » (la seule source)
- Gemini (appli Android/web) ────────────────┘
+ Appli Android ──────────────────────────────┐   (ou cave enregistrée sur le téléphone)
+ Navigateur ──► Pi-Krat (serveur, ce dépôt) ─┼──► Google Sheets « Cave » (la seule source)
+ Gemini (appli Android/web) ─────────────────┘
 ```
 
 - Aucune base de données : Pi-Krat lit la feuille à chaque affichage et la **relit juste avant chaque
   écriture**, pour appliquer un mouvement au stock réel (pas à celui affiché il y a 5 minutes).
-- Accès à la feuille via un **compte de service** Google, avec qui la feuille est partagée.
-- Python standard + `google-auth`, aucun framework. Interface en HTML/CSS/JS sans build.
+- Accès à la feuille via un **compte de service** Google, avec qui la feuille est partagée. L'appli
+  Android s'adresse directement à Google, sans passer par un serveur.
+- Mêmes règles des deux côtés : Python standard + `google-auth` pour le serveur, les mêmes règles en
+  JavaScript pour l'appli. Interface en HTML/CSS/JS sans build, embarquée dans l'APK par Capacitor.
+
+## Application Android
+
+Android 8 minimum, installation hors store.
+
+1. Sur le téléphone, télécharger `pikrat-v1.0.apk` depuis la
+   [dernière version](https://github.com/Gauvainb/pi-Krat/releases/latest), l'ouvrir et autoriser
+   l'installation (Android le demande pour une appli hors store).
+2. Au premier lancement, la cave est **sur ce téléphone** : ajoutez vos vins, ou importez une cave
+   exportée depuis Pi-Krat.
+3. Pour partager la cave et utiliser Gemini : **Paramètres › Où est ma cave › Google Sheets**.
+   Un assistant en quatre étapes guide la création de votre accès Google (gratuit) et de la feuille ;
+   il propose ensuite de copier les vins du téléphone dans la feuille.
+4. Pour un proche : sur votre téléphone, **Paramètres › Partager la cave avec un proche** affiche un
+   QR code ; sur le sien, après installation, « Utiliser plutôt un Google Sheets » › **Scanner le QR
+   code d'un proche**.
+
+> ⚠️ Ce QR code contient la clé d'accès à la feuille : il donne accès à toute la cave, en lecture et
+> en écriture. Ne le montrez qu'à vos proches.
+
+On peut revenir à tout moment à la cave du téléphone (elle est gardée à part) ou repasser sur la
+feuille sans refaire l'assistant. La cave du téléphone se sauvegarde avec **Exporter** (menu Partager
+d'Android : Drive, mail…), et ce fichier s'importe aussi dans l'installation à la maison.
+
+La v1.0 est signée avec une clé de test : une future version publiée sur un store ne s'installera pas
+par-dessus. Il faudra exporter la cave, désinstaller, puis réimporter.
 
 ## Format de la feuille
 
@@ -70,7 +109,7 @@ Onglet **`Cave`**, en-têtes en ligne 1 (ordre libre, colonnes en plus ignorées
   **jamais modifié** par elle.
 - Fichier entièrement vide au premier lancement : Pi-Krat crée l'onglet et les en-têtes.
 
-## Installation
+## Installation à la maison
 
 Prérequis : Docker avec Compose, et un compte Google.
 
@@ -209,23 +248,34 @@ node --test tests/js/                         # interface (règles et stockage e
 outils/apercu.sh <branche>                    # aperçu d'une branche : serveur fictif :8091, sur l'appareil :8092
 ```
 
+Appli Android (dossier `app/`, Capacitor) : `app/build-web.sh` copie l'interface dans `app/www`,
+réglée sur l'édition « téléphone ». Chaque push construit une APK de test sur GitHub Actions
+(artefact `pikrat-apk`), sans SDK Android à installer.
+
+```bash
+outils/apk.sh <branche>                       # télécharge l'APK d'une branche, proposée sur :8093
+outils/emulateur.sh --test                    # parcours complet dans un émulateur Android (Playwright)
+```
+
 Organisation : `cellar.py` (règles métier pures), `service.py` (opérations, verrou, relecture avant
 écriture), `sheets.py` (API Sheets + feuille simulée), `server.py` (API JSON + fichiers statiques),
-`alerts.py` (contrôle de garde), `setup.py` (assistant d'installation), `static/` (interface).
+`alerts.py` (contrôle de garde), `setup.py` (assistant d'installation), `static/` (interface commune :
+`app.js`, règles en JavaScript `cellar.js` / `service.js`, sources `store-*.js`, accès Google `google.js`,
+partage `share.js`).
 
 ## Limites connues
 
 - Une modification faite dans la feuille (Gemini, à la main) **pendant** la fraction de seconde entre
   la relecture et l'écriture de l'appli peut être écrasée. Les téléphones entre eux sont protégés.
 - Quota de l'API Sheets : 60 lectures par minute pour le compte de service (un mouvement en coûte deux).
-- « Annuler » ne porte que sur le dernier mouvement de l'appareil et est perdu au redémarrage.
-- Pas de suppression de vin depuis l'appli (le passer à 0, ou supprimer la ligne dans la feuille).
+- « Annuler » ne porte que sur la dernière série de clics de l'appareil, pendant 10 secondes.
+- Appli Android avec Google Sheets : il faut du réseau pour lire et modifier la cave.
 
 ## Licence
 
 Carte des régions : contours des départements Admin Express (IGN), via
 [france-geojson](https://github.com/gregoiredavid/france-geojson), [Licence ouverte Etalab](https://www.etalab.gouv.fr/licence-ouverte-open-licence) ;
-regénérée par `outils/carte-regions.py`.
+regénérée par `outils/carte-regions.py`. QR codes : [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT).
 
 
 [PolyForm Noncommercial 1.0.0](LICENSE) : vous pouvez lire, installer, modifier et utiliser Pi-Krat
