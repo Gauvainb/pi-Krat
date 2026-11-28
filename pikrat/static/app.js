@@ -800,18 +800,39 @@ function importMessage(text) {
   $("importError").hidden = false;
 }
 
+// Dans l'APK, le fichier part par le menu Partager d'Android (Drive, mail, messagerie…) ;
+// dans un navigateur, il est téléchargé.
+async function shareFile(name, text) {
+  const fs = await plugin("Filesystem");
+  const { uri } = await fs.writeFile({ path: name, data: text, directory: "CACHE", encoding: "utf8" });
+  try {
+    await (await plugin("Share")).share({ title: "Ma cave Pi-Krat", files: [uri], dialogTitle: "Exporter ma cave" });
+    return true;
+  } catch (error) {
+    if (/cancel/i.test(String(error && error.message))) return false;  // partage abandonné : pas une erreur
+    throw error;
+  }
+}
+
+function downloadFile(name, text) {
+  const link = el("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  return true;
+}
+
 async function exportCellar() {
   try {
     const file = await store.exportCave();
-    const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
-    const link = el("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `pikrat-cave-${file.exported}.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    showToast(`Cave exportée : ${plural(file.wines.length, "vin")}`);
+    const name = `pikrat-cave-${file.exported}.json`;
+    const text = JSON.stringify(file, null, 2);
+    if (await (isNative() ? shareFile(name, text) : downloadFile(name, text))) {
+      showToast(`Cave exportée : ${plural(file.wines.length, "vin")}`);
+    }
   } catch (error) {
-    importMessage(error.payload ? error.payload.error : "Export impossible : cave inaccessible.");
+    importMessage(error.payload ? error.payload.error : "Export impossible : réessayez.");
   }
 }
 
@@ -884,6 +905,9 @@ $("cellarModal").addEventListener("click", (event) => {
 $("exportBtn").addEventListener("click", exportCellar);
 $("importBtn").addEventListener("click", () => $("importFile").click());
 $("importFile").addEventListener("change", chooseImport);
+// Le sélecteur de fichiers d'Android grise souvent les .json (type mal reconnu) : pas de filtre dans
+// l'APK, le contenu est de toute façon vérifié avant import.
+if (isNative()) $("importFile").removeAttribute("accept");
 $("importZone").hidden = $("emptyImport").hidden = !store.importCave;
 $("emptyImport").addEventListener("click", () => { toggleCellar(true); $("importFile").click(); });
 $("breakdownBtn").addEventListener("click", () => toggleBreakdown(true));
