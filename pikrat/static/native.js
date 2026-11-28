@@ -5,8 +5,14 @@ export const isNative = () => Boolean(window.Capacitor && window.Capacitor.isNat
 
 let core = null;
 
-/** Plugin natif Capacitor (« Filesystem », « Share »…). */
+/**
+ * Plugin natif Capacitor (« Filesystem », « Share »…).
+ * Le plugin est un Proxy qui répond à n'importe quel nom, y compris « then » : renvoyé tel quel par
+ * une fonction async, `await` le prendrait pour une promesse et appellerait « then » côté Android
+ * (« Filesystem.then() is not implemented »), ce qui bloque pour toujours. On masque donc « then ».
+ */
 export async function plugin(name) {
   core = core || await import("./capacitor-core.js");
-  return core.registerPlugin(name);
+  const native = core.registerPlugin(name);
+  return new Proxy(native, { get: (target, key) => (key === "then" ? undefined : target[key]) });
 }
