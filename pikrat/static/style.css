@@ -348,3 +348,13 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .region-note { min-height: 18px; margin: 12px 4px 0; text-align: center; font-size: 12px; color: var(--muted); }
 button.breakdown-row { width: 100%; text-align: left; border-radius: 12px; padding-left: 8px; padding-right: 8px; }
 button.breakdown-row[aria-pressed="true"] { background: var(--sel); }
+
+/* Paramètres */
+.settings-title { font: 600 18px var(--serif); margin: 6px 0 12px; }
+.settings-switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 14px; margin-bottom: 26px; }
+.settings-switch small { display: block; margin: 4px 0 0; }
+.settings-switch input { flex: none; appearance: none; width: 46px; height: 26px; border-radius: 13px; background: var(--field); border: 1px solid var(--field-line); position: relative; cursor: pointer; transition: background 0.2s; }
+.settings-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); transition: transform 0.2s, background 0.2s; }
+.settings-switch input:checked { background: var(--wine); }
+.settings-switch input:checked::after { transform: translateX(20px); background: var(--on-wine); }
+.settings-switch input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
