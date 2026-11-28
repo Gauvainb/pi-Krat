@@ -213,8 +213,31 @@ let alertsTimer = null;
 function scheduleAlerts() {
   if (!LOCAL || !isNative()) return;
   clearTimeout(alertsTimer);
-  const wines = data.wines;
-  alertsTimer = setTimeout(() => syncAlerts(wines).catch((error) => console.error("alertes", error)), 2000);
+  alertsTimer = setTimeout(runAlerts, 2000);
+}
+
+// Un seul calcul à la fois : deux calculs simultanés pendant la demande d'autorisation se
+// marchaient dessus (l'un sans le dernier vin, l'autre noté « refusé »). Une demande arrivée
+// pendant un calcul relance un calcul avec la cave la plus récente.
+let alertsRunning = false;
+let alertsAgain = false;
+
+async function runAlerts() {
+  if (alertsRunning) {
+    alertsAgain = true;
+    return;
+  }
+  alertsRunning = true;
+  try {
+    do {
+      alertsAgain = false;
+      if (data) await syncAlerts(data.wines);
+    } while (alertsAgain);
+  } catch (error) {
+    console.error("alertes", error);
+  } finally {
+    alertsRunning = false;
+  }
 }
 
 const alertSettings = () => JSON.parse(localStorage.getItem(ALERTS_KEY) || "{}");
