@@ -658,7 +658,7 @@ async function chooseImport() {
     return importMessage(error instanceof ImportError ? error.message : "Ce fichier n'est pas une cave Pi-Krat.");
   }
   const bottles = wines.reduce((sum, w) => sum + w.bottles, 0);
-  const current = data.wines.length;
+  const current = data.wines.length + data.problems.length;
   const skipped = Array.isArray(importing.problems) ? importing.problems.length : 0;  // réponse du serveur
   $("importText").textContent = `Ce fichier contient ${plural(wines.length, "vin")} (${plural(bottles, "bouteille")}).`
     + (skipped ? ` ${plural(skipped, "ligne")} à vérifier ne ${skipped > 1 ? "seront" : "sera"} pas importée${skipped > 1 ? "s" : ""}.` : "")
@@ -715,7 +715,7 @@ $("exportBtn").addEventListener("click", exportCellar);
 $("importBtn").addEventListener("click", () => $("importFile").click());
 $("importFile").addEventListener("change", chooseImport);
 $("importZone").hidden = $("emptyImport").hidden = !store.importCave;
-$("emptyImport").addEventListener("click", () => { toggleCellar(true); $("importFile").click(); });  // installation locale : import côté serveur à venir (PK-1.6)
+$("emptyImport").addEventListener("click", () => { toggleCellar(true); $("importFile").click(); });
 $("breakdownBtn").addEventListener("click", () => toggleBreakdown(true));
 document.querySelector("[data-close-breakdown]").addEventListener("click", () => toggleBreakdown(false));
 for (const step of document.querySelectorAll("[data-step]")) {

@@ -57,6 +57,23 @@ class Requests(unittest.TestCase):
         self.assertEqual(request["rows"][0]["values"], [
             {"userEnteredValue": {"stringValue": "=1+1"}}, {"userEnteredValue": {"numberValue": 0}}, {}, {}])
 
+    def test_import_is_a_single_request_with_literal_values(self):
+        self.sheet.import_rows("Cave", [(3, 4, 9)], [["=1", 2, None]])
+        calls = [c for c in self.session.calls if c[1] == ":batchUpdate"]
+        self.assertEqual(len(calls), 1)
+        update, append = calls[0][2]["json"]["requests"]
+        self.assertEqual(update["updateCells"]["start"], {"sheetId": 7, "rowIndex": 2, "columnIndex": 4})
+        self.assertEqual(update["updateCells"]["rows"], [{"values": [{"userEnteredValue": {"numberValue": 9}}]}])
+        self.assertEqual(append["appendCells"]["rows"][0]["values"],
+                         [{"userEnteredValue": {"stringValue": "=1"}}, {"userEnteredValue": {"numberValue": 2}}, {}])
+
+    def test_replace_all_clears_the_whole_old_area_in_one_request(self):
+        self.sheet.replace_all("Cave", [["Nom"], ["Vin"]], 40, 9)
+        request = self.session.calls[-1][2]["json"]["requests"][0]["updateCells"]
+        self.assertEqual(request["range"], {"sheetId": 7, "startRowIndex": 0, "endRowIndex": 40,
+                                            "startColumnIndex": 0, "endColumnIndex": 9})
+        self.assertEqual(len(request["rows"]), 2)
+
     def test_delete_removes_exactly_the_sheet_row(self):
         self.sheet.delete_row("Cave", 14)
         request = self.session.calls[-1][2]["json"]["requests"][0]["deleteDimension"]

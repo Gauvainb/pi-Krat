@@ -72,6 +72,15 @@ class Api(unittest.TestCase):
         self.assertEqual(self.call("PATCH", delta, {"delta": 1})[0], 503)
         self.assertEqual(self.sheet.writes, 0)
 
+    def test_import_accepts_a_large_file_and_refuses_an_invalid_one(self):
+        wines = [fields(name=f"Vin {i}", bottles=1) for i in range(400)]  # bien plus de 16 Ko
+        data = {"format": "pikrat-cave", "version": 1, "wines": wines}
+        status, result, _ = self.call("POST", "/api/import", {"data": data, "mode": "merge"})
+        self.assertEqual((status, result["result"]["added"]), (200, 400))
+        status, result, _ = self.call("POST", "/api/import", {"data": {"wines": [{}]}, "mode": "merge"})
+        self.assertEqual((status, result["state"]), (400, "refused"))
+        self.assertEqual(self.call("POST", "/api/wines", {"x": "y" * 20000})[0], 400)  # limite inchangée ailleurs
+
     def test_bad_headers(self):
         self.sheet.data["Cave"][0] = HEADER[1:]
         status, data, _ = self.call("GET", "/api/wines")

@@ -3,6 +3,7 @@
 tabs() -> {titre: sheetId}      values(titre) -> [[cellules]]
 add_tab(titre)                  write_header(titre, [textes])
 write_cells(titre, [(ligne, colonne, valeur)])   append_row(titre, [valeurs])
+import_rows(titre, cellules, [lignes])   replace_all(titre, [lignes])   (import, une seule requête)
 """
 import copy
 from urllib.parse import quote
@@ -100,17 +101,39 @@ class GoogleSheet:
         data = [{"range": a1(tab, f"{column_letter(c)}{r}"), "values": [[v]]} for r, c, v in cells]
         self._call("POST", "/values:batchUpdate", json={"valueInputOption": "RAW", "data": data})
 
+    @staticmethod
+    def _cell(value):
+        if value is None or value == "":
+            return {}
+        kind = "numberValue" if isinstance(value, int) else "stringValue"
+        return {"userEnteredValue": {kind: value}}
+
     def append_row(self, tab, values):
         # appendCells écrit après la dernière ligne remplie : n'écrase rien, ne dépend pas
         # de la détection de « tableau » de values.append.
-        def cell(value):
-            if value is None or value == "":
-                return {}
-            kind = "numberValue" if isinstance(value, int) else "stringValue"
-            return {"userEnteredValue": {kind: value}}
-
         request = {"appendCells": {"sheetId": self.tabs()[tab], "fields": "userEnteredValue",
-                                   "rows": [{"values": [cell(v) for v in values]}]}}
+                                   "rows": [{"values": [self._cell(v) for v in values]}]}}
+        self._call("POST", ":batchUpdate", json={"requests": [request]})
+
+    def import_rows(self, tab, cells, rows):
+        """Cellules modifiées et lignes ajoutées en UNE requête : Google l'applique en entier ou pas du tout."""
+        sheet_id = self.tabs()[tab]
+        requests = [{"updateCells": {"start": {"sheetId": sheet_id, "rowIndex": r - 1, "columnIndex": c},
+                                     "fields": "userEnteredValue", "rows": [{"values": [self._cell(v)]}]}}
+                    for r, c, v in cells]
+        if rows:
+            requests.append({"appendCells": {"sheetId": sheet_id, "fields": "userEnteredValue",
+                                             "rows": [{"values": [self._cell(v) for v in line]} for line in rows]}})
+        if requests:
+            self._call("POST", ":batchUpdate", json={"requests": requests})
+
+    def replace_all(self, tab, values, old_height, width):
+        """Remplace tout l'onglet en UNE requête ; le reste de l'ancienne zone est vidé."""
+        request = {"updateCells": {
+            "range": {"sheetId": self.tabs()[tab], "startRowIndex": 0, "endRowIndex": max(old_height, len(values)),
+                      "startColumnIndex": 0, "endColumnIndex": width},
+            "fields": "userEnteredValue",
+            "rows": [{"values": [self._cell(v) for v in line]} for line in values]}}
         self._call("POST", ":batchUpdate", json={"requests": [request]})
 
     def delete_row(self, tab, row):
@@ -171,3 +194,17 @@ class FakeSheet:
         self._check()
         self.writes += 1
         del self.data[tab][row - 1]
+
+    def import_rows(self, tab, cells, rows):
+        self._check()
+        self.writes += 1
+        for row, column, value in cells:
+            line = self.data[tab][row - 1]
+            line.extend([""] * (column + 1 - len(line)))
+            line[column] = value
+        self.data[tab].extend(list(line) for line in rows)
+
+    def replace_all(self, tab, values, old_height, width):
+        self._check()
+        self.writes += 1
+        self.data[tab] = [list(line) for line in values]

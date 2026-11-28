@@ -27,6 +27,7 @@ FILES = {
     "/inter.woff2": ("inter.woff2", "font/woff2"),
 }
 MAX_BODY = 16 * 1024
+MAX_IMPORT_BODY = 4 * 1024 * 1024  # un fichier de cave : jusqu'à 5 000 vins
 ROUTES = (
     ("POST", re.compile(r"/api/wines"), "add"),
     ("PATCH", re.compile(r"/api/wines/([0-9a-f]{20})/delta"), "move"),
@@ -34,6 +35,7 @@ ROUTES = (
     ("DELETE", re.compile(r"/api/wines/([0-9a-f]{20})"), "delete"),
     ("POST", re.compile(r"/api/movements/([0-9a-f]{16})/undo"), "undo"),
     ("POST", re.compile(r"/api/setup"), "setup"),
+    ("POST", re.compile(r"/api/import"), "import"),
 )
 
 
@@ -145,7 +147,8 @@ def make_server(address, service, allowed_hosts, sheet_name, sheet_url=None, set
             length = self.headers.get("Content-Length", "")
             length = int(length) if length.isdigit() and len(length) < 9 else -1
             # Le corps est lu avant tout refus, sinon la fermeture coupe la réponse côté client.
-            raw = self.rfile.read(length) if 0 <= length <= MAX_BODY else None
+            limit = MAX_IMPORT_BODY if self.path == "/api/import" else MAX_BODY
+            raw = self.rfile.read(length) if 0 <= length <= limit else None
             if not self._host_allowed():
                 return
             for method, pattern, name in ROUTES:
@@ -182,6 +185,7 @@ def make_server(address, service, allowed_hosts, sheet_name, sheet_url=None, set
                 "edit": lambda: service.edit(match.group(1), part("seen"), part("fields")),
                 "undo": lambda: service.undo(match.group(1)),
                 "delete": lambda: service.delete(match.group(1), part("seen")),
+                "import": lambda: service.import_file(body.get("data"), body.get("mode")),
             }
             self._guard(lambda: {"result": actions[name]()})
 

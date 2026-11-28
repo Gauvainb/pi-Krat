@@ -232,3 +232,47 @@ def garde_of(wine, today):
     else:
         status = "ok"
     return Garde(end, status)
+
+
+# Fichier d'échange (export / import), même format et mêmes règles que static/cellar.js.
+EXPORT_FORMAT = "pikrat-cave"
+EXPORT_VERSION = 1
+MAX_IMPORT = 5000
+
+
+class ImportError_(Exception):
+    """Fichier illisible ou invalide : rien n'est importé."""
+
+
+def read_import(data, today):
+    """Valide un fichier importé en entier, avant toute écriture. Retourne la liste des Wine.
+
+    Accepte l'export de Pi-Krat et la réponse de GET /api/wines (champs en plus ignorés).
+    """
+    if not isinstance(data, dict) or not isinstance(data.get("wines"), list):
+        raise ImportError_("Ce fichier n'est pas une cave Pi-Krat.")
+    if "format" in data and (data["format"] != EXPORT_FORMAT or data.get("version") != EXPORT_VERSION
+                             or isinstance(data.get("version"), bool)):
+        raise ImportError_("Ce fichier vient d'une version de Pi-Krat que cette appli ne sait pas lire.")
+    if len(data["wines"]) > MAX_IMPORT:
+        raise ImportError_(f"Plus de {MAX_IMPORT} vins : fichier refusé.")
+    wines, problems, seen = [], [], {}
+    for number, item in enumerate(data["wines"], start=1):
+        name = item.get("name") if isinstance(item, dict) else None
+        label = f"Vin n° {number}" + (f" (« {name} »)" if isinstance(name, str) else "")
+        if not isinstance(item, dict):
+            problems.append(f"{label} : illisible")
+            continue
+        wine, errors = parse_fields(item, today)
+        if not wine:
+            problems.append(f"{label} : {' ; '.join(errors)}")
+            continue
+        if wine.id in seen:
+            problems.append(f"{label} : même vin (Nom, Type, Région, Année) que le vin n° {seen[wine.id]}")
+            continue
+        seen[wine.id] = number
+        wines.append(wine)
+    if problems:
+        more = f" (et {len(problems) - 5} autre(s))" if len(problems) > 5 else ""
+        raise ImportError_(f"Fichier refusé, rien n'a été importé. {'. '.join(problems[:5])}{more}.")
+    return wines

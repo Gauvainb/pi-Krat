@@ -1,3 +1,4 @@
+import json
 import threading
 import time
 import unittest
@@ -232,3 +233,51 @@ class Deletion(unittest.TestCase):
         with self.assertRaises(Refused):
             service.delete(wine_id, fields())
         self.assertEqual(len(sheet.data["Cave"]), 2)
+
+
+class Importing(unittest.TestCase):
+    """PK-1.6 : import d'une cave (export de l'APK ou réponse du serveur) dans la feuille."""
+
+    @staticmethod
+    def file(*wines):
+        return {"format": "pikrat-cave", "version": 1, "wines": [fields(**w) for w in wines]}
+
+    def test_merge_adds_bottles_creates_others_in_one_write_and_keeps_problem_lines(self):
+        service, sheet = make(row(bottles=2), row(name="Cassé", bottles="?"))
+        result = service.import_file(self.file({"bottles": 4}, {"name": "Arbois"}), "merge")
+        self.assertEqual(result, {"added": 1, "updated": 1, "bottles": 7})
+        self.assertEqual(sheet.data["Cave"], [HEADER, row(bottles=6), row(name="Cassé", bottles="?"),
+                                              ["Arbois", "Blanc", "Bourgogne", 2022, 3, "Chardonnay", 5]])
+        self.assertEqual(sheet.writes, 1)
+
+    def test_replace_keeps_only_the_file_and_the_header(self):
+        service, sheet = make(row(), row(name="Cassé", bottles="?"))
+        service.import_file(self.file({"name": "Arbois", "garde": None}), "replace")
+        self.assertEqual(sheet.data["Cave"], [HEADER, ["Arbois", "Blanc", "Bourgogne", 2022, 3, "Chardonnay", ""]])
+
+    def test_invalid_files_and_blocked_wines_write_nothing(self):
+        service, sheet = make(row(bottles="?"), row(name="Plein", bottles=9998))
+        bad = [None, [], {}, {"wines": "x"}, {"format": "pikrat-cave", "version": 2, "wines": []},
+               {"format": "pikrat-cave", "version": True, "wines": []},
+               self.file({}, {"bottles": -1}), self.file({"name": "Arbois"}, {"name": " ARBOIS "})]
+        for data in bad:
+            with self.subTest(data=data), self.assertRaises(Refused) as caught:
+                service.import_file(data, "merge")
+            self.assertEqual(caught.exception.code, 400)
+        for data in (self.file({}), self.file({"name": "Plein", "bottles": 2})):
+            with self.assertRaises(Refused):
+                service.import_file(data, "merge")
+        with self.assertRaises(Refused):
+            service.import_file(self.file({}), "autre")
+        self.assertEqual(sheet.writes, 0)
+
+    def test_the_server_response_imports_as_is_and_pending_undo_is_cleared(self):
+        source, _ = make(row(), row(name="Morgon", type_="Rouge", bottles=1))
+        from pikrat.server import snapshot
+        exported = snapshot(source, "Pi-Krat", None)
+        service, sheet = make()
+        mine = service.add(fields(name="Autre"))
+        service.import_file(json.loads(json.dumps(exported)), "replace")
+        self.assertEqual([r[0] for r in sheet.data["Cave"][1:]], ["Chablis", "Morgon"])
+        with self.assertRaises(Refused):
+            service.undo(mine["id"])
