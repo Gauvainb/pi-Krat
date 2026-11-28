@@ -437,6 +437,7 @@ function renderHistory(hide) {
   const left = lastMove ? lastMove.expires - Date.now() : 0;
   if (lastMove && !(left > 0)) setLastMove(null, false);  // délai écoulé (aussi après un rechargement)
   $("historyBar").hidden = hide || !lastMove;
+  $("statsCard").classList.toggle("undoing", !$("historyBar").hidden);
   if (hide || !lastMove) return;
   $("historyText").textContent = signed(netOf(lastMove));
   $("undoBtn").setAttribute("aria-label", `Annuler : ${seriesLabel(lastMove)}`);
