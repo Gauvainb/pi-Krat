@@ -31,5 +31,7 @@ export function serverStore() {
     undo: (movement) => api("POST", `/api/movements/${movement}/undo`, {}),
     setup: (body) => api("POST", "/api/setup", body),
     exportCave: async () => exportCave(await api("GET", "/api/wines")),
+    /** `data` : contenu JSON du fichier ; le serveur le valide en entier avant d'écrire dans la feuille. */
+    importCave: (data, mode) => api("POST", "/api/import", { data, mode }),
   };
 }

@@ -25,6 +25,9 @@ depuis un téléphone (« j'ai ouvert le Riesling ce soir »).
 - **Alertes de garde** : badge « À boire » dès le 30/06 de la dernière année, « Garde dépassée » ensuite,
   et un filtre dédié.
 - **Répartition** des bouteilles par type, par région et par millésime (graphique en anneau).
+- **Export / import** : la cave dans un fichier daté (sauvegarde, changement d'appareil) ;
+  import en fusion (les bouteilles s'additionnent) ou en remplacement, fichier vérifié en entier avant
+  toute écriture.
 - **Recherche** et filtres par type.
 - **Gemini** : la feuille étant la seule source, ce que Gemini y écrit apparaît dans l'appli au
   rafraîchissement, et inversement.
@@ -201,6 +204,8 @@ python3 -m pikrat.preview --scenario installation  # assistant (toute clé au bo
 python3 -m pikrat.preview --alerte            # affiche le message d'alerte, n'envoie rien
 
 python3 -m unittest discover -s tests -t .    # un test est ignoré sans google-auth
+node --test tests/js/                         # interface (règles et stockage en JavaScript)
+outils/apercu.sh <branche>                    # aperçu d'une branche : serveur fictif :8091, sur l'appareil :8092
 ```
 
 Organisation : `cellar.py` (règles métier pures), `service.py` (opérations, verrou, relecture avant

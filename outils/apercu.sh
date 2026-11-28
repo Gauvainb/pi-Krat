@@ -28,11 +28,11 @@ fi
 [ -x "$COPIE/app/build-web.sh" ] && sh "$COPIE/app/build-web.sh"
 
 HOTES="localhost,127.0.0.1,$(hostname),$(hostname -I | tr ' ' ',' | sed 's/,$//')"
-docker run -d --name pikrat-apercu-serveur --restart no -p 8091:8765 --read-only --tmpfs /tmp \
+docker run -d --name pikrat-apercu-serveur --restart no --no-healthcheck --user "$(id -u):$(id -g)" -p 8091:8765 --read-only --tmpfs /tmp \
   -v "$COPIE:/app:ro" -w /app "$IMAGE" \
   python -m pikrat.preview --scenario "$SCENARIO" --host 0.0.0.0 --port 8765 --allowed-hosts "$HOTES" >/dev/null
 if [ -d "$COPIE/app/www" ]; then
-  docker run -d --name pikrat-apercu-local --restart no -p 8092:8000 --read-only --tmpfs /tmp \
+  docker run -d --name pikrat-apercu-local --restart no --no-healthcheck --user "$(id -u):$(id -g)" -p 8092:8000 --read-only --tmpfs /tmp \
     -v "$COPIE/app/www:/www:ro" "$IMAGE" python -m http.server 8000 --directory /www >/dev/null
 fi
 IP=$(hostname -I | cut -d' ' -f1)
