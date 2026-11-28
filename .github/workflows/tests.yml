@@ -28,4 +28,5 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "20"
+      - run: npm ci --prefix app --ignore-scripts  # générateur de QR code (partage de la cave)
       - run: node --test tests/js/
