@@ -1,6 +1,7 @@
 // Source « Sur ce téléphone » : la cave est une feuille en mémoire, enregistrée en entier à chaque
 // écriture dans un stockage clé -> texte (localStorage dans le navigateur, fichier dans l'APK).
-import { CellarService, SheetUnavailable, asHttpError, snapshot } from "./service.js";
+import { ImportError, exportCave, readImport } from "./cellar.js";
+import { CellarService, Refused, SheetUnavailable, asHttpError, snapshot } from "./service.js";
 
 export const FORMAT = "pikrat-local";
 export const VERSION = 1;
@@ -82,6 +83,10 @@ export class LocalSheet {
   deleteRow(tab, row) {
     return this.change((data) => { data[tab].splice(row - 1, 1); });
   }
+
+  writeAll(tab, values) {
+    return this.change((data) => { data[tab] = structuredClone(values); });
+  }
 }
 
 /** Stockage du navigateur (aperçu et tests manuels). L'APK fournira le sien. */
@@ -121,5 +126,18 @@ export function localStore({ storage = browserStorage, today = isoToday, name = 
     edit: (id, seen, fields) => call(() => service.edit(id, seen, fields)),
     remove: (id, seen) => call(() => service.delete(id, seen)),
     undo: (movement) => call(() => service.undo(movement)),
+    async exportCave() {
+      return exportCave(await this.load());
+    },
+    /** `data` : contenu JSON du fichier. Validé en entier avant toute écriture. */
+    importCave: (data, mode) => call(() => {
+      let wines;
+      try {
+        wines = readImport(data, today());
+      } catch (error) {
+        throw error instanceof ImportError ? new Refused(error.message, 400) : error;
+      }
+      return service.importWines(wines, mode);
+    }),
   };
 }

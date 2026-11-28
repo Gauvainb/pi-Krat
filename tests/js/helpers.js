@@ -54,6 +54,7 @@ export class FakeSheet {
 
   async appendRow(tab, values) { this.check(); this.writes++; this.data[tab].push([...values]); }
   async deleteRow(tab, row) { this.check(); this.writes++; this.data[tab].splice(row - 1, 1); }
+  async writeAll(tab, values) { this.check(); this.writes++; this.data[tab] = structuredClone(values); }
 }
 
 export function make(rows = [], header = HEADER) {
