@@ -8,6 +8,7 @@
   <meta name="color-scheme" content="dark light">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
+  <script src="boot.js"></script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -23,8 +24,8 @@
         <button type="button" class="icon-btn raised" id="breakdownBtn" aria-label="Répartition des bouteilles" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>
         </button>
-        <button type="button" class="icon-btn raised" id="cellarBtn" aria-label="Sauvegarder ou importer ma cave" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4z"/><path d="M3 4h18v3H3zM10 11h4"/></svg>
+        <button type="button" class="icon-btn raised" id="cellarBtn" aria-label="Paramètres" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         </button>
         <button type="button" class="icon-btn raised" id="themeBtn" aria-label="Changer de thème">
           <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
@@ -72,6 +73,7 @@
       <div class="state-actions">
         <button type="button" class="btn-primary" data-add>＋ Ajouter un vin</button>
         <button type="button" class="btn-secondary raised" id="emptyImport" hidden>Importer une cave</button>
+        <button type="button" class="btn-link" id="emptySheets" hidden>Utiliser plutôt un Google Sheets (partage, Gemini)</button>
       </div>
     </div>
 
@@ -99,8 +101,9 @@
           </li>
           <li>
             <h3>Choisir ce fichier de clé</h3>
-            <input type="file" id="setupKey" class="setup-file" accept=".json,application/json" required>
+            <input type="file" id="setupKey" class="setup-file" accept=".json,application/json">
             <p class="form-error" id="setupKeyError" hidden></p>
+            <p class="cellar-hint" id="setupKeyNote" hidden>Clé déjà enregistrée sur ce téléphone : choisissez un fichier seulement pour la remplacer.</p>
           </li>
           <li>
             <h3>Créer la feuille et la partager</h3>
@@ -117,7 +120,16 @@
         </ol>
         <p class="form-error" id="setupError" role="alert" hidden></p>
         <button type="submit" class="btn-primary setup-submit" id="setupSubmit">Connecter ma cave</button>
+        <button type="button" class="btn-link setup-back" id="setupBack" hidden>Retour, garder ma cave sur ce téléphone</button>
       </form>
+      <div class="copy-offer" id="copyOffer" hidden>
+        <h3 class="settings-title">Feuille connectée</h3>
+        <p id="copyText"></p>
+        <div class="form-actions">
+          <button type="button" class="btn-primary" id="copyYes">Copier dans la feuille</button>
+          <button type="button" class="btn-secondary raised" id="copyNo">Non</button>
+        </div>
+      </div>
     </section>
 
     <button type="button" class="fab-add" id="fabAdd" data-add hidden>＋ <span>Ajouter un vin</span></button>
@@ -224,11 +236,21 @@
       <div class="modal-handle"></div>
       <div class="modal-header">
         <div>
-          <h2 id="cellarTitle">Ma cave</h2>
-          <p class="modal-sub">Sauvegarde, changement d'appareil</p>
+          <h2 id="cellarTitle">Paramètres</h2>
+          <p class="modal-sub" id="sourceText"></p>
         </div>
         <button type="button" class="icon-btn raised modal-close" data-close-cellar aria-label="Fermer">✕</button>
       </div>
+      <div id="sourceZone" hidden>
+        <h3 class="settings-title">Où est ma cave</h3>
+        <div class="segmented" id="sourceChoice" role="radiogroup" aria-label="Source de la cave">
+          <button type="button" role="radio" data-source="local">Sur ce téléphone</button>
+          <button type="button" role="radio" data-source="sheets">Google Sheets</button>
+        </div>
+        <p class="cellar-hint" id="sourceHint"></p>
+        <button type="button" class="btn-link" id="sourceSetup" hidden>Changer de feuille ou de clé</button>
+      </div>
+      <h3 class="settings-title">Ma cave</h3>
       <div class="cellar-action">
         <button type="button" class="btn-secondary raised" id="exportBtn">Exporter ma cave</button>
         <p class="cellar-hint">Un fichier daté avec tous vos vins, à garder en sauvegarde ou à importer sur un autre appareil.</p>
@@ -243,6 +265,16 @@
         </div>
         <p class="form-error" id="importError" role="alert" hidden></p>
       </div>
+      <div id="alertsZone" hidden>
+        <h3 class="settings-title">Notifications de garde</h3>
+        <label class="settings-switch">
+          <span>Prévenir quand un vin arrive en fin de garde
+            <small class="cellar-hint" id="alertsHint"></small></span>
+          <input type="checkbox" id="alertsToggle" role="switch">
+        </label>
+      </div>
+      <h3 class="settings-title">À propos</h3>
+      <p class="cellar-hint" id="versionText"></p>
     </div>
   </div>
 

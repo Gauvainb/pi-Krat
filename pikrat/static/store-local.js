@@ -84,12 +84,55 @@ export class LocalSheet {
     return this.change((data) => { data[tab].splice(row - 1, 1); });
   }
 
-  writeAll(tab, values) {
+  importRows(tab, cells, rows) {
+    return this.change((data) => {
+      for (const [row, column, value] of cells) {
+        const line = data[tab][row - 1];
+        while (line.length <= column) line.push("");
+        line[column] = value;
+      }
+      data[tab].push(...structuredClone(rows));
+    });
+  }
+
+  replaceAll(tab, values) {
     return this.change((data) => { data[tab] = structuredClone(values); });
   }
 }
 
-/** Stockage du navigateur (aperçu et tests manuels). L'APK fournira le sien. */
+/**
+ * Stockage dans un fichier de l'appli (APK), via le plugin Filesystem de Capacitor.
+ * Écriture : copie complète « .tmp », puis elle remplace l'ancienne. Une coupure entre les deux laisse
+ * la copie complète, relue au démarrage suivant. Un fichier présent mais illisible remonte une erreur :
+ * il n'est jamais pris pour une cave vide (ce qui l'écraserait).
+ */
+export function fileStorage(fs, timeout = 8000) {
+  const where = { directory: "DATA" };
+  // Un appel au téléphone qui ne répond jamais devient une erreur explicite (affichée à l'écran).
+  const call = (label, promise) => Promise.race([promise, new Promise((resolve, reject) => {
+    setTimeout(() => reject(new Error(`le téléphone ne répond pas (${label})`)), timeout);
+  })]);
+  const names = async () => (await call("liste des fichiers", fs.readdir({ path: "", ...where })))
+    .files.map((f) => (typeof f === "string" ? f : f.name));
+  const readFile = async (path) => (await call("lecture", fs.readFile({ path, ...where, encoding: "utf8" }))).data;
+  return {
+    async read(key) {
+      const present = await names();
+      for (const path of [`${key}.json`, `${key}.json.tmp`]) {
+        if (present.includes(path)) return readFile(path);
+      }
+      return null;
+    },
+    async write(key, text) {
+      const path = `${key}.json`;
+      await call("écriture", fs.writeFile({ path: `${path}.tmp`, data: text, ...where, encoding: "utf8" }));
+      if ((await names()).includes(path)) await call("suppression", fs.deleteFile({ path, ...where }));
+      await call("remplacement", fs.rename({ from: `${path}.tmp`, to: path, ...where, toDirectory: "DATA" }));
+    },
+  };
+}
+
+/** Stockage du navigateur (aperçu et tests manuels). */
 export const browserStorage = {
   read: async (key) => localStorage.getItem(key),
   write: async (key, text) => localStorage.setItem(key, text),
@@ -100,9 +143,18 @@ const isoToday = () => {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
 
-/** Mêmes fonctions et mêmes réponses que store-server.js. */
+/** Source « Sur ce téléphone ». Mêmes fonctions et mêmes réponses que store-server.js. */
 export function localStore({ storage = browserStorage, today = isoToday, name = "Ma cave" } = {}) {
-  const sheet = new LocalSheet(storage);
+  return cellarStore(new LocalSheet(storage), { today, name, kind: "local" });
+}
+
+/** Source « Google Sheets » de l'APK : la feuille de l'utilisateur, avec sa clé (voir google.js). */
+export function sheetsStore(sheet, { today = isoToday, url = null } = {}) {
+  return cellarStore(sheet, { today, name: "Google Sheets", kind: "sheets", url });
+}
+
+/** La cave sur n'importe quelle feuille (locale ou Google) : mêmes règles, mêmes réponses. */
+export function cellarStore(sheet, { today = isoToday, name, kind, url = null }) {
   const service = new CellarService(sheet, today);
   const call = async (action) => {
     try {
@@ -112,11 +164,11 @@ export function localStore({ storage = browserStorage, today = isoToday, name = 
     }
   };
   return {
-    kind: "local",
+    kind,
     service,
     async load() {
       try {
-        return snapshot(await service.load(), today(), name);
+        return snapshot(await service.load(), today(), name, url);
       } catch (error) {
         throw asHttpError(error, name);
       }

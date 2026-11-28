@@ -1,0 +1,19 @@
+{
+  "name": "pikrat-app",
+  "private": true,
+  "description": "Pi-Krat pour Android : l'interface de pikrat/static/ dans une APK (Capacitor).",
+  "scripts": {
+    "web": "sh build-web.sh",
+    "sync": "sh build-web.sh && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/filesystem": "8.1.6",
+    "@capacitor/local-notifications": "8.3.1",
+    "@capacitor/share": "8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  }
+}

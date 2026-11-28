@@ -126,3 +126,12 @@ class Api(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StaticModules(unittest.TestCase):
+    def test_every_module_imported_by_the_interface_is_served(self):
+        import re
+        from pikrat.server import FILES, STATIC
+        served = {path.lstrip("/") for path in FILES}
+        imported = {name for f in STATIC.glob("*.js") for name in re.findall(r'from "\./([\w.-]+\.js)"', f.read_text())}
+        self.assertEqual(imported - served, set())
