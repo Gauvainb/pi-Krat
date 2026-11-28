@@ -56,6 +56,7 @@ def main():
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--alerte", action="store_true")
+    parser.add_argument("--allowed-hosts", default="", help="noms d'hôte acceptés en plus, séparés par des virgules")
     args = parser.parse_args()
     service = CellarService(sheet_for(args.scenario, date.today()), date.today)
     finish = None
@@ -68,7 +69,8 @@ def main():
         due = alerts.due_wines(service.load(), date.today(), {})
         print(json.dumps(alerts.message(due), ensure_ascii=False, indent=2))
         return
-    server = make_server((args.host, args.port), service, ["localhost", "127.0.0.1", args.host],
+    hosts = ["localhost", "127.0.0.1", args.host, *args.allowed_hosts.split(",")]
+    server = make_server((args.host, args.port), service, hosts,
                          "Pi-Krat (aperçu, données fictives)", setup=finish)
     print(f"Aperçu « {args.scenario} » : http://{args.host}:{args.port}/  (Ctrl+C pour arrêter)")
     try:

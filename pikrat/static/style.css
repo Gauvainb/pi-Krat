@@ -1,8 +1,8 @@
 /* Règle du design : le relief (ombre portée) est réservé aux boutons.
    Champs = fond teinté + filet fin, sélection = teinte or, information = à plat. */
 
-@font-face { font-family: "Cormorant Garamond"; font-weight: 500 600; font-display: swap; src: url(/cormorant.woff2) format("woff2"); }
-@font-face { font-family: "Inter"; font-weight: 300 600; font-display: swap; src: url(/inter.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 500 600; font-display: swap; src: url(cormorant.woff2) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 300 600; font-display: swap; src: url(inter.woff2) format("woff2"); }
 
 :root {
   color-scheme: dark;  /* déclare les thèmes : sinon le mode sombre forcé d'Android « brunit » le clair */
