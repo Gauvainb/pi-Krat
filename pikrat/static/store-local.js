@@ -89,7 +89,39 @@ export class LocalSheet {
   }
 }
 
-/** Stockage du navigateur (aperçu et tests manuels). L'APK fournira le sien. */
+/**
+ * Stockage dans un fichier de l'appli (APK), via le plugin Filesystem de Capacitor.
+ * Écriture : copie complète « .tmp », puis elle remplace l'ancienne. Une coupure entre les deux laisse
+ * la copie complète, relue au démarrage suivant. Un fichier présent mais illisible remonte une erreur :
+ * il n'est jamais pris pour une cave vide (ce qui l'écraserait).
+ */
+export function fileStorage(fs, timeout = 8000) {
+  const where = { directory: "DATA" };
+  // Un appel au téléphone qui ne répond jamais devient une erreur explicite (affichée à l'écran).
+  const call = (label, promise) => Promise.race([promise, new Promise((resolve, reject) => {
+    setTimeout(() => reject(new Error(`le téléphone ne répond pas (${label})`)), timeout);
+  })]);
+  const names = async () => (await call("liste des fichiers", fs.readdir({ path: "", ...where })))
+    .files.map((f) => (typeof f === "string" ? f : f.name));
+  const readFile = async (path) => (await call("lecture", fs.readFile({ path, ...where, encoding: "utf8" }))).data;
+  return {
+    async read(key) {
+      const present = await names();
+      for (const path of [`${key}.json`, `${key}.json.tmp`]) {
+        if (present.includes(path)) return readFile(path);
+      }
+      return null;
+    },
+    async write(key, text) {
+      const path = `${key}.json`;
+      await call("écriture", fs.writeFile({ path: `${path}.tmp`, data: text, ...where, encoding: "utf8" }));
+      if ((await names()).includes(path)) await call("suppression", fs.deleteFile({ path, ...where }));
+      await call("remplacement", fs.rename({ from: `${path}.tmp`, to: path, ...where, toDirectory: "DATA" }));
+    },
+  };
+}
+
+/** Stockage du navigateur (aperçu et tests manuels). */
 export const browserStorage = {
   read: async (key) => localStorage.getItem(key),
   write: async (key, text) => localStorage.setItem(key, text),

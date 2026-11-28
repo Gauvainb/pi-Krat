@@ -3,10 +3,32 @@ import { ImportError, readImport } from "./cellar.js";
 import { VIEWBOX, BACKGROUND, REGION_PATHS } from "./carte.js";
 import { OTHER, WINE_REGIONS, regionOf } from "./regions.js";
 import { serverStore } from "./store-server.js";
-import { localStore } from "./store-local.js";
+import { fileStorage, localStore } from "./store-local.js";
+import { isNative, plugin } from "./native.js";
 
-// Même interface, deux sources : la feuille du serveur (installation locale) ou la cave du téléphone.
-const store = document.documentElement.dataset.edition === "local" ? localStore() : serverStore();
+// Même interface, deux sources : la feuille du serveur (installation locale) ou la cave du téléphone
+// (fichier dans l'APK, stockage du navigateur dans l'aperçu).
+const store = document.documentElement.dataset.edition === "local"
+  ? localStore(isNative() ? { storage: deviceStorage() } : {})
+  : serverStore();
+
+window.pikratStep = "interface chargée";  // étape affichée par boot.js si le démarrage échoue
+
+// Fichier de l'appli (APK) : le plugin n'est chargé qu'au premier accès à la cave, pour que
+// l'interface s'affiche toujours, et qu'une erreur passe par l'écran d'erreur habituel.
+function deviceStorage() {
+  let storage = null;
+  const ready = async () => {
+    window.pikratStep = "chargement des fonctions du téléphone";
+    storage = storage || fileStorage(await plugin("Filesystem"));
+    window.pikratStep = "lecture de la cave sur le téléphone";
+    return storage;
+  };
+  return {
+    read: async (key) => (await ready()).read(key),
+    write: async (key, text) => (await ready()).write(key, text),
+  };
+}
 const LOCAL = store.kind === "local";
 const WHERE = LOCAL ? "votre cave" : "la feuille";
 
@@ -73,6 +95,7 @@ async function load() {
   loadStarted = Date.now();
   try {
     const snapshot = await store.load();
+    window.pikratStep = "affichage";
     if (sequence !== loadSequence) return;
     for (const { id, delta } of moveQueue) {  // clics pas encore envoyés : toujours affichés
       const wine = snapshot.wines.find((w) => w.id === id);
@@ -96,13 +119,14 @@ function showError(payload) {
   $("errorBanner").hidden = false;
   $("errorBannerText").textContent =
     `⚠️ Fichier « ${sheetName} » (onglet Cave) ${headers ? "incomplet" : "injoignable"} : écriture bloquée`;
-  $("errorTitle").textContent = headers ? "Écriture bloquée" : `Fichier « ${sheetName} » inaccessible`;
+  $("errorTitle").textContent = headers ? "Écriture bloquée" : LOCAL ? "Cave inaccessible" : `Fichier « ${sheetName} » inaccessible`;
   $("errorText").textContent = LOCAL
-    ? "La cave enregistrée sur cet appareil est illisible. Rien n'a été effacé ni modifié."
+    ? "La cave enregistrée sur cet appareil n'a pas pu être lue. Rien n'a été effacé ni modifié."
     : headers
       ? `Feuille « ${sheetName} » : ${payload.error}. Rien n'est modifié tant que la feuille n'est pas corrigée.`
       : `Impossible de joindre la feuille Google Sheets « ${sheetName} ». Veuillez vérifier la connexion ou les autorisations.`;
-  $("errorLast").textContent = syncedAt ? `Dernière synchronisation réussie : ${ago(syncedAt)}` : "";
+  $("errorLast").textContent = syncedAt ? `Dernière synchronisation réussie : ${ago(syncedAt)}`
+    : payload && payload.detail ? `Détail : ${payload.detail}` : "";
   for (const id of ["statsCard", "breakdownBtn", "cellarBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
   toggleBreakdown(false);
   $("viewEmpty").classList.remove("active");
