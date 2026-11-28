@@ -1,5 +1,11 @@
-"use strict";
-// Aucune donnée de la feuille n'est injectée en HTML : tout passe par textContent.
+// Aucune donnée de la cave n'est injectée en HTML : tout passe par textContent.
+import { serverStore } from "./store-server.js";
+import { localStore } from "./store-local.js";
+
+// Même interface, deux sources : la feuille du serveur (installation locale) ou la cave du téléphone.
+const store = document.documentElement.dataset.edition === "local" ? localStore() : serverStore();
+const LOCAL = store.kind === "local";
+const WHERE = LOCAL ? "votre cave" : "la feuille";
 
 const $ = (id) => document.getElementById(id);
 const SLUGS = {
@@ -56,28 +62,11 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 const typeColor = (type) => `var(--t-${SLUGS[type] || "autre"})`;
 const isAlert = (w) => w.alert && w.alert.status !== "ok";
 
-async function api(method, path, body) {
-  const options = { method, cache: "no-store" };
-  if (body !== undefined) {
-    options.headers = { "Content-Type": "application/json" };
-    options.body = JSON.stringify(body);
-  }
-  const response = await fetch(path, options);
-  const payload = await response.json();
-  if (!response.ok) {
-    const error = new Error(payload.error || "erreur");
-    error.status = response.status;
-    error.payload = payload;
-    throw error;
-  }
-  return payload;
-}
-
 async function load() {
   const sequence = ++loadSequence;
   loadStarted = Date.now();
   try {
-    const snapshot = await api("GET", "/api/wines");
+    const snapshot = await store.load();
     if (sequence !== loadSequence) return;
     data = snapshot;
     sheetName = snapshot.sheet_name;
@@ -98,9 +87,11 @@ function showError(payload) {
   $("errorBannerText").textContent =
     `⚠️ Fichier « ${sheetName} » (onglet Cave) ${headers ? "incomplet" : "injoignable"} : écriture bloquée`;
   $("errorTitle").textContent = headers ? "Écriture bloquée" : `Fichier « ${sheetName} » inaccessible`;
-  $("errorText").textContent = headers
-    ? `Feuille « ${sheetName} » : ${payload.error}. Rien n'est modifié tant que la feuille n'est pas corrigée.`
-    : `Impossible de joindre la feuille Google Sheets « ${sheetName} ». Veuillez vérifier la connexion ou les autorisations.`;
+  $("errorText").textContent = LOCAL
+    ? "La cave enregistrée sur cet appareil est illisible. Rien n'a été effacé ni modifié."
+    : headers
+      ? `Feuille « ${sheetName} » : ${payload.error}. Rien n'est modifié tant que la feuille n'est pas corrigée.`
+      : `Impossible de joindre la feuille Google Sheets « ${sheetName} ». Veuillez vérifier la connexion ou les autorisations.`;
   $("errorLast").textContent = syncedAt ? `Dernière synchronisation réussie : ${ago(syncedAt)}` : "";
   for (const id of ["statsCard", "breakdownBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
   toggleBreakdown(false);
@@ -166,7 +157,7 @@ async function finishSetup(event) {
   $("setupSubmit").textContent = "Vérification…";
   setupMessage("setupError", "");
   try {
-    await api("POST", "/api/setup", { key: setupKey, sheet: $("setupSheet").value });
+    await store.setup({ key: setupKey, sheet: $("setupSheet").value });
     showToast("Cave connectée");
     await load();
   } catch (error) {
@@ -190,7 +181,7 @@ function render() {
   $("errorBanner").hidden = true;
   $("viewSetup").hidden = true;
   $("viewError").classList.remove("active");
-  $("sheetsStatus").title = `Google Sheets : « ${sheetName} » (onglet Cave)`;
+  $("sheetsStatus").title = LOCAL ? "Cave enregistrée sur cet appareil" : `Google Sheets : « ${sheetName} » (onglet Cave)`;
   $("viewEmpty").classList.toggle("active", empty);
   $("emptyTitle").textContent = "Votre cave Pi-Krat attend sa première mise en bouteille.";
   $("viewList").hidden = empty;
@@ -416,7 +407,7 @@ async function write(request, onSuccess, onRefused) {
 const signed = (delta) => (delta > 0 ? `+${delta}` : `−${-delta}`);
 
 function move(wine, delta) {
-  write(() => api("PATCH", `/api/wines/${wine.id}/delta`, { delta }), (result) => {
+  write(() => store.move(wine.id, delta), (result) => {
     setLastMove({ id: result.id, label: `${signed(delta)} ${result.name}` });
     showToast(`${signed(delta)} ${result.name} (${delta > 0 ? "Total" : "Reste"} : ${result.total})`, true);
   });
@@ -425,7 +416,7 @@ function move(wine, delta) {
 function undo() {
   if (!lastMove) return;
   const { id } = lastMove;
-  write(() => api("POST", `/api/movements/${id}/undo`, {}), (result) => {
+  write(() => store.undo(id), (result) => {
     setLastMove(null);
     showToast(`Annulé : ${result.name}, ${result.total} bouteille(s)`);
   }, (message, error) => {
@@ -573,7 +564,7 @@ const seenOf = (wine) => Object.fromEntries(FIELDS.map((f) => [f, wine[f]]));
 
 function askDelete() {
   const w = editing;
-  $("deleteText").textContent = `Supprimer définitivement « ${w.name} » (${w.year}) de la feuille ?`
+  $("deleteText").textContent = `Supprimer définitivement « ${w.name} » (${w.year}) de ${WHERE} ?`
     + (w.bottles ? ` ${plural(w.bottles, "bouteille")} en stock ${w.bottles > 1 ? "seront perdues" : "sera perdue"}.` : "");
   $("deleteBtn").hidden = true;
   $("formError").hidden = true;
@@ -583,9 +574,9 @@ function askDelete() {
 
 function confirmDelete() {
   const w = editing;
-  write(() => api("DELETE", `/api/wines/${w.id}`, { seen: seenOf(w) }), (result) => {
+  write(() => store.remove(w.id, seenOf(w)), (result) => {
     closeModal();
-    showToast(`Supprimé de la feuille : ${result.name}`);
+    showToast(`Supprimé de ${WHERE} : ${result.name}`);
   }, (message) => {
     $("deleteConfirm").hidden = true;
     $("deleteBtn").hidden = false;
@@ -603,16 +594,16 @@ function save(event) {
     $("formError").hidden = false;
   };
   if (editing) {
-    write(() => api("PUT", `/api/wines/${editing.id}`, { seen: seenOf(editing), fields }), (result) => {
+    write(() => store.edit(editing.id, seenOf(editing), fields), (result) => {
       closeModal();
       showToast(result.changed ? `Fiche mise à jour : ${result.name}` : "Aucun changement");
     }, refused);
   } else {
-    write(() => api("POST", "/api/wines", fields), (result) => {
+    write(() => store.add(fields), (result) => {
       closeModal();
       if (result.id) setLastMove({ id: result.id, label: `${signed(result.delta)} ${result.name}` });
       showToast(result.created
-        ? `Ajouté à la feuille « Cave » : ${result.name} (${result.total} bt.)`
+        ? `Ajouté à ${LOCAL ? "votre cave" : "la feuille « Cave »"} : ${result.name} (${result.total} bt.)`
         : `Vin déjà présent : +${result.delta} (total ${result.total}). Sa fiche n'a pas été modifiée.`, Boolean(result.id));
     }, refused);
   }
@@ -696,3 +687,10 @@ document.addEventListener("visibilitychange", refresh);
 window.addEventListener("focus", refresh);
 setInterval(() => { if (data) $("syncTime").textContent = ago(syncedAt); }, 30000);
 load();
+
+if (LOCAL) {
+  // Rien à synchroniser : la cave est sur l'appareil.
+  $("syncBtn").hidden = $("sheetsStatus").hidden = true;
+  document.querySelector(".modal-sub").textContent = "Enregistré sur cet appareil";
+  document.querySelector("#viewEmpty .state-desc").textContent = "Ajoutez votre premier vin.";
+}
