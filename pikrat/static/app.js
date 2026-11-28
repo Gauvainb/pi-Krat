@@ -1,17 +1,18 @@
 // Aucune donnée de la cave n'est injectée en HTML : tout passe par textContent.
-import { ImportError, readImport } from "./cellar.js";
+import { ImportError, exportCave, readImport } from "./cellar.js";
 import { VIEWBOX, BACKGROUND, REGION_PATHS } from "./carte.js";
 import { OTHER, WINE_REGIONS, regionOf } from "./regions.js";
 import { serverStore } from "./store-server.js";
-import { fileStorage, localStore } from "./store-local.js";
+import { browserStorage, fileStorage, localStore, sheetsStore } from "./store-local.js";
+import { GoogleSheet, SetupError, checkKey, explain, sheetId as parseSheetId } from "./google.js";
 import { isNative, plugin } from "./native.js";
 import { notification, planAlerts } from "./alerts.js";
 
-// Même interface, deux sources : la feuille du serveur (installation locale) ou la cave du téléphone
-// (fichier dans l'APK, stockage du navigateur dans l'aperçu).
-const store = document.documentElement.dataset.edition === "local"
-  ? localStore(isNative() ? { storage: deviceStorage() } : {})
-  : serverStore();
+// Deux éditions : l'installation locale (la feuille via le serveur) et l'appli (APK, ou aperçu dans un
+// navigateur), où chacun choisit sa source : « Sur ce téléphone » ou son propre « Google Sheets ».
+const LOCAL = document.documentElement.dataset.edition === "local";  // l'appli (et non le serveur)
+const device = LOCAL && isNative() ? deviceStorage() : browserStorage;  // fichiers privés de l'appli
+let store = LOCAL ? localStore({ storage: device }) : serverStore();
 
 window.pikratStep = "interface chargée";  // étape affichée par boot.js si le démarrage échoue
 
@@ -30,8 +31,46 @@ function deviceStorage() {
     write: async (key, text) => (await ready()).write(key, text),
   };
 }
-const LOCAL = store.kind === "local";
 const WHERE = LOCAL ? "votre cave" : "la feuille";
+
+// --- Source de la cave dans l'appli -----------------------------------------------------------
+// Réglage gardé dans les fichiers privés de l'appli : { source: "local" | "sheets", sheetId, key }.
+// La clé du compte de service n'en sort jamais (elle n'est envoyée qu'à Google, signée).
+const SOURCE_KEY = "pikrat-source";
+const readSource = async () => JSON.parse((await device.read(SOURCE_KEY)) || "{}");
+const writeSource = (source) => device.write(SOURCE_KEY, JSON.stringify(source));
+const sheetUrl = (id) => `https://docs.google.com/spreadsheets/d/${id}/edit`;
+const openSheets = (source) => sheetsStore(new GoogleSheet(source.sheetId, source.key), { url: sheetUrl(source.sheetId) });
+
+async function openStore() {
+  const source = await readSource();
+  return source.source === "sheets" && source.sheetId && source.key ? openSheets(source) : localStore({ storage: device });
+}
+
+async function useSource(kind) {
+  const source = await readSource();
+  if (kind === "sheets" && !(source.sheetId && source.key)) return startSheetsSetup();
+  await writeSource({ ...source, source: kind });
+  store = kind === "sheets" ? openSheets(source) : localStore({ storage: device });
+  setLastMove(null);
+  applySourceTexts();
+  toggleCellar(false);
+  showToast(kind === "sheets" ? "Cave : votre Google Sheets" : "Cave : sur ce téléphone");
+  await load();
+}
+
+// Textes qui dépendent de l'édition et de la source.
+function applySourceTexts() {
+  if (!LOCAL) return;
+  const sheets = store.kind === "sheets";
+  $("syncBtn").hidden = $("sheetsStatus").hidden = !sheets;  // Synchro : modifications d'un autre téléphone ou de Gemini
+  document.querySelector(".modal-sub").textContent = sheets ? "Enregistré dans votre Google Sheets" : "Enregistré sur cet appareil";
+  $("emptyTitle").textContent = sheets ? "Votre cave Google Sheets est prête" : "Bienvenue dans Pi-Krat";
+  document.querySelector("#viewEmpty .state-desc").textContent = sheets
+    ? "Ajoutez votre premier vin ici, dans la feuille, ou à la voix avec Gemini."
+    : "Votre cave est enregistrée sur cet appareil. Ajoutez votre premier vin, reprenez une cave exportée depuis Pi-Krat, ou utilisez un Google Sheets.";
+  $("emptySheets").hidden = sheets;
+}
 
 const $ = (id) => document.getElementById(id);
 const SLUGS = {
@@ -122,7 +161,10 @@ function showError(payload) {
   $("errorBannerText").textContent =
     `⚠️ Fichier « ${sheetName} » (onglet Cave) ${headers ? "incomplet" : "injoignable"} : écriture bloquée`;
   $("errorTitle").textContent = headers ? "Écriture bloquée" : LOCAL ? "Cave inaccessible" : `Fichier « ${sheetName} » inaccessible`;
-  $("errorText").textContent = LOCAL
+  $("errorText").textContent = LOCAL && store.kind === "sheets"
+    ? (headers ? `Votre Google Sheets : ${payload.error}. Rien n'est modifié tant que la feuille n'est pas corrigée.`
+      : "Impossible de joindre votre Google Sheets. Vérifiez la connexion internet, puis réessayez.")
+    : LOCAL
     ? "La cave enregistrée sur cet appareil n'a pas pu être lue. Rien n'a été effacé ni modifié."
     : headers
       ? `Feuille « ${sheetName} » : ${payload.error}. Rien n'est modifié tant que la feuille n'est pas corrigée.`
@@ -142,8 +184,21 @@ function showError(payload) {
 // puis envoyée une seule fois au serveur, qui vérifie l'accès avant de l'enregistrer.
 let setupKey = null;
 
+function startSheetsSetup() {
+  toggleCellar(false);
+  showSetup();
+}
+
 function showSetup() {
   data = null;
+  $("setupBack").hidden = !LOCAL;
+  $("setupForm").hidden = false;
+  $("copyOffer").hidden = true;
+  if (LOCAL) {
+    $("setupTitle").textContent = "Cave dans Google Sheets";
+    document.querySelector("#viewSetup > .state-desc").textContent =
+      "Votre cave vivra dans un Google Sheets qui vous appartient, partageable avec vos proches et pilotable avec Gemini. Quatre étapes, une seule fois.";
+  }
   for (const id of ["errorBanner", "statsCard", "breakdownBtn", "cellarBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
   $("viewEmpty").classList.remove("active");
   $("viewError").classList.remove("active");
@@ -184,6 +239,54 @@ async function copySetupEmail() {
   }
 }
 
+// Appli : vérifie la clé et la feuille directement auprès de Google, prépare une feuille vide, puis
+// enregistre le réglage. Si le téléphone a déjà des vins, propose de les copier dans la feuille.
+async function connectSheets() {
+  let candidate;
+  try {
+    checkKey(setupKey);
+    const id = parseSheetId($("setupSheet").value);
+    candidate = { source: "sheets", sheetId: id, key: setupKey };
+    await openSheets(candidate).service.load();  // crée l'onglet « Cave » et ses en-têtes si la feuille est vide
+  } catch (error) {
+    const message = error instanceof SetupError ? error.message
+      : error.name === "HeaderError" || error.name === "MissingTab"
+        ? "Cette feuille contient déjà autre chose qu'une cave Pi-Krat : utilisez une feuille vide (étape 3)."
+        : error.name === "SheetUnavailable" ? explain(error) : `Erreur inattendue : ${error.message}`;
+    return setupMessage("setupError", message);
+  }
+  const before = store.kind === "local" ? await store.load().catch(() => null) : null;
+  await writeSource(candidate);
+  store = openSheets(candidate);
+  setLastMove(null);
+  applySourceTexts();
+  showToast("Google Sheets connecté");
+  if (before && before.wines.length) {
+    const bottles = before.wines.reduce((sum, w) => sum + w.bottles, 0);
+    $("copyText").textContent = `Ce téléphone contient ${plural(before.wines.length, "vin")} (${plural(bottles, "bouteille")}). `
+      + "Les copier dans la feuille ? Ceux qui y sont déjà gagnent ces bouteilles ; la cave du téléphone reste intacte.";
+    $("copyYes").onclick = () => copyToSheets(before);
+    $("setupForm").hidden = true;
+    $("copyOffer").hidden = false;
+    return;
+  }
+  await load();
+}
+
+async function copyToSheets(before) {
+  $("copyYes").disabled = true;
+  try {
+    const { result } = await store.importCave(exportCave(before), "merge");
+    showToast(`Copié dans la feuille : ${plural(result.added, "vin")} ajouté${result.added > 1 ? "s" : ""}`
+      + (result.updated ? `, ${result.updated} complété${result.updated > 1 ? "s" : ""}` : ""));
+  } catch (error) {
+    showToast(error.payload ? error.payload.error : "Copie impossible : réessayez depuis Paramètres › Importer.");
+  } finally {
+    $("copyYes").disabled = false;
+  }
+  await load();
+}
+
 async function finishSetup(event) {
   event.preventDefault();
   if (busy) return;
@@ -193,6 +296,7 @@ async function finishSetup(event) {
   $("setupSubmit").textContent = "Vérification…";
   setupMessage("setupError", "");
   try {
+    if (LOCAL) return await connectSheets();
     await store.setup({ key: setupKey, sheet: $("setupSheet").value });
     showToast("Cave connectée");
     await load();
@@ -287,9 +391,9 @@ function render() {
   $("errorBanner").hidden = true;
   $("viewSetup").hidden = true;
   $("viewError").classList.remove("active");
-  $("sheetsStatus").title = LOCAL ? "Cave enregistrée sur cet appareil" : `Google Sheets : « ${sheetName} » (onglet Cave)`;
+  $("sheetsStatus").title = LOCAL && store.kind === "local" ? "Cave enregistrée sur cet appareil" : `Google Sheets : « ${sheetName} » (onglet Cave)`;
   $("viewEmpty").classList.toggle("active", empty);
-  $("emptyTitle").textContent = LOCAL ? "Bienvenue dans Pi-Krat" : "Votre cave Pi-Krat attend sa première mise en bouteille.";
+  if (!LOCAL) $("emptyTitle").textContent = "Votre cave Pi-Krat attend sa première mise en bouteille.";
   $("viewList").hidden = empty;
   $("statsCard").hidden = empty;
   $("breakdownBtn").hidden = empty;
@@ -857,7 +961,17 @@ function save(event) {
 let importing = null; // contenu JSON du fichier choisi, en attente du choix « fusionner / remplacer »
 
 function renderSettings() {
-  $("sourceText").textContent = LOCAL ? "Cave enregistrée sur ce téléphone" : `Cave dans Google Sheets : « ${sheetName} »`;
+  const sheets = store.kind === "sheets";
+  $("sourceText").textContent = !LOCAL ? `Cave dans Google Sheets : « ${sheetName} »`
+    : sheets ? "Cave dans votre Google Sheets" : "Cave enregistrée sur ce téléphone";
+  $("sourceZone").hidden = !LOCAL;
+  for (const button of document.querySelectorAll("#sourceChoice button")) {
+    button.setAttribute("aria-checked", String(button.dataset.source === store.kind));
+  }
+  $("sourceHint").textContent = sheets
+    ? "Partagée avec vos proches et Gemini. La cave du téléphone est gardée à part : revenez-y à tout moment."
+    : "Seulement sur cet appareil. Avec Google Sheets, la cave est partagée entre téléphones et pilotable avec Gemini.";
+  $("sourceSetup").hidden = !sheets;
   const version = document.querySelector('meta[name="pikrat-version"]');
   $("versionText").textContent = `Pi-Krat ${version ? version.content : "(installation locale)"}`;
   $("alertsZone").hidden = !(LOCAL && isNative());
@@ -1079,12 +1193,23 @@ const refresh = () => { if (!document.hidden && Date.now() - loadStarted > 3000)
 document.addEventListener("visibilitychange", refresh);
 window.addEventListener("focus", refresh);
 setInterval(() => { if (data) $("syncTime").textContent = ago(syncedAt); }, 30000);
-load();
-
-if (LOCAL) {
-  // Rien à synchroniser : la cave est sur l'appareil.
-  $("syncBtn").hidden = $("sheetsStatus").hidden = true;
-  document.querySelector(".modal-sub").textContent = "Enregistré sur cet appareil";
-  document.querySelector("#viewEmpty .state-desc").textContent =
-    "Votre cave est enregistrée sur cet appareil. Ajoutez votre premier vin, ou reprenez une cave exportée depuis Pi-Krat.";
+$("setupBack").addEventListener("click", () => useSource("local"));
+$("copyNo").addEventListener("click", load);
+$("emptySheets").addEventListener("click", startSheetsSetup);
+$("sourceSetup").addEventListener("click", startSheetsSetup);
+for (const button of document.querySelectorAll("#sourceChoice button")) {
+  button.addEventListener("click", () => { if (button.dataset.source !== store.kind) useSource(button.dataset.source); });
 }
+
+async function start() {
+  if (LOCAL) {
+    try {
+      store = await openStore();
+    } catch (error) {
+      console.error("source", error);  // réglage illisible : on reste sur la cave du téléphone
+    }
+  }
+  applySourceTexts();
+  await load();
+}
+start();

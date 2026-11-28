@@ -84,7 +84,18 @@ export class LocalSheet {
     return this.change((data) => { data[tab].splice(row - 1, 1); });
   }
 
-  writeAll(tab, values) {
+  importRows(tab, cells, rows) {
+    return this.change((data) => {
+      for (const [row, column, value] of cells) {
+        const line = data[tab][row - 1];
+        while (line.length <= column) line.push("");
+        line[column] = value;
+      }
+      data[tab].push(...structuredClone(rows));
+    });
+  }
+
+  replaceAll(tab, values) {
     return this.change((data) => { data[tab] = structuredClone(values); });
   }
 }
@@ -132,9 +143,18 @@ const isoToday = () => {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
 
-/** Mêmes fonctions et mêmes réponses que store-server.js. */
+/** Source « Sur ce téléphone ». Mêmes fonctions et mêmes réponses que store-server.js. */
 export function localStore({ storage = browserStorage, today = isoToday, name = "Ma cave" } = {}) {
-  const sheet = new LocalSheet(storage);
+  return cellarStore(new LocalSheet(storage), { today, name, kind: "local" });
+}
+
+/** Source « Google Sheets » de l'APK : la feuille de l'utilisateur, avec sa clé (voir google.js). */
+export function sheetsStore(sheet, { today = isoToday, url = null } = {}) {
+  return cellarStore(sheet, { today, name: "Google Sheets", kind: "sheets", url });
+}
+
+/** La cave sur n'importe quelle feuille (locale ou Google) : mêmes règles, mêmes réponses. */
+export function cellarStore(sheet, { today = isoToday, name, kind, url = null }) {
   const service = new CellarService(sheet, today);
   const call = async (action) => {
     try {
@@ -144,11 +164,11 @@ export function localStore({ storage = browserStorage, today = isoToday, name = 
     }
   };
   return {
-    kind: "local",
+    kind,
     service,
     async load() {
       try {
-        return snapshot(await service.load(), today(), name);
+        return snapshot(await service.load(), today(), name, url);
       } catch (error) {
         throw asHttpError(error, name);
       }

@@ -54,7 +54,18 @@ export class FakeSheet {
 
   async appendRow(tab, values) { this.check(); this.writes++; this.data[tab].push([...values]); }
   async deleteRow(tab, row) { this.check(); this.writes++; this.data[tab].splice(row - 1, 1); }
-  async writeAll(tab, values) { this.check(); this.writes++; this.data[tab] = structuredClone(values); }
+  async importRows(tab, cells, rows) {
+    this.check();
+    this.writes++;
+    for (const [row, column, value] of cells) {
+      const line = this.data[tab][row - 1];
+      while (line.length <= column) line.push("");
+      line[column] = value;
+    }
+    this.data[tab].push(...structuredClone(rows));
+  }
+
+  async replaceAll(tab, values) { this.check(); this.writes++; this.data[tab] = structuredClone(values); }
 }
 
 export function make(rows = [], header = HEADER) {
