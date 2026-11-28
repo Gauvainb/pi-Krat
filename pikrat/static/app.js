@@ -1201,7 +1201,8 @@ $("deleteCancel").addEventListener("click", () => { $("deleteConfirm").hidden = 
 $("wineForm").addEventListener("input", updatePreview);
 // Relit la feuille au retour sur l'appli (modifications de l'autre téléphone ou de Gemini).
 // « focus » et « visibilitychange » arrivent ensemble : une seule lecture (quota Google).
-const refresh = () => { if (!document.hidden && Date.now() - loadStarted > 3000) load(); };
+// Pas pendant l'assistant : le réaffichage le refermerait (aller-retour vers la console Google).
+const refresh = () => { if (!document.hidden && $("viewSetup").hidden && Date.now() - loadStarted > 3000) load(); };
 document.addEventListener("visibilitychange", refresh);
 window.addEventListener("focus", refresh);
 setInterval(() => { if (data) $("syncTime").textContent = ago(syncedAt); }, 30000);
@@ -1213,6 +1214,67 @@ for (const button of document.querySelectorAll("#sourceChoice button")) {
   button.addEventListener("click", () => { if (button.dataset.source !== store.kind) useSource(button.dataset.source); });
 }
 
+// --- Ce qui est ouvert à l'écran survit à un arrêt de l'appli en arrière-plan ---------------------
+// Sur un téléphone, passer au navigateur peut faire arrêter l'appli par Android ; au retour, elle
+// redémarre. On note ce qui était ouvert au moment de passer en arrière-plan, et on le rouvre.
+const DRAFT_KEY = "pikrat-ecran";
+const DRAFT_MAX_AGE = 2 * 60 * 60 * 1000;
+
+function saveScreen() {
+  const screen = { at: Date.now() };
+  if ($("modal").classList.contains("open")) {
+    const form = $("wineForm").elements;
+    screen.wine = { id: editing ? editing.id : null, grapes, input: $("f-grape-input").value,
+      values: Object.fromEntries(FIELDS.filter((f) => f !== "grape").map((f) => [f, form[f].value])) };
+  }
+  if ($("cellarModal").classList.contains("open")) screen.settings = true;
+  if (!$("breakdown").hidden) screen.breakdown = breakdownTab;
+  if (!$("viewSetup").hidden) {
+    // La clé n'est gardée que dans l'appli (stockage privé), jamais dans l'installation locale.
+    screen.setup = { sheet: $("setupSheet").value, key: LOCAL ? setupKey : null };
+  }
+  if (Object.keys(screen).length > 1) localStorage.setItem(DRAFT_KEY, JSON.stringify(screen));
+  else localStorage.removeItem(DRAFT_KEY);
+}
+
+function restoreScreen() {
+  const screen = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+  localStorage.removeItem(DRAFT_KEY);
+  if (!screen || Date.now() - screen.at > DRAFT_MAX_AGE) return;
+  if (screen.setup) {
+    showSetup();
+    $("setupSheet").value = screen.setup.sheet || "";
+    if (screen.setup.key) {
+      setupKey = screen.setup.key;
+      $("setupEmail").value = setupKey.client_email;
+      $("setupCopy").disabled = false;
+    }
+    return;
+  }
+  if (!data) return;
+  if (screen.breakdown !== undefined) {
+    breakdownTab = screen.breakdown;
+    toggleBreakdown(true);
+    renderBreakdown(data.wines.reduce((sum, w) => sum + w.bottles, 0));
+  }
+  if (screen.settings) toggleCellar(true);
+  if (screen.wine) {
+    const wine = screen.wine.id && data.wines.find((w) => w.id === screen.wine.id);
+    if (screen.wine.id && !wine) return;  // vin supprimé ou modifié ailleurs entre-temps
+    openModal(wine || null);
+    const form = $("wineForm").elements;
+    for (const [field, value] of Object.entries(screen.wine.values)) form[field].value = value;
+    grapes = screen.wine.grapes || [];
+    renderGrapes();
+    $("f-grape-input").value = screen.wine.input || "";
+    for (const radio of document.querySelectorAll('#typePicker input')) radio.checked = radio.value === screen.wine.values.type;
+    updatePreview();
+  }
+}
+
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveScreen(); });
+window.addEventListener("pagehide", saveScreen);
+
 async function start() {
   if (LOCAL) {
     try {
@@ -1223,5 +1285,6 @@ async function start() {
   }
   applySourceTexts();
   await load();
+  restoreScreen();
 }
 start();
