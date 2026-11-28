@@ -7,7 +7,7 @@ android {
         applicationId "fr.pikrat.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        versionCode 2
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -16,21 +16,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // Clé de test fixe fournie par la CI (secret ANDROID_TEST_KEYSTORE) : toutes les APK de test ont
-    // la même signature, une nouvelle version s'installe par-dessus l'ancienne. Sans elle : clé par défaut.
+    // Clé fixe fournie par la CI (secret ANDROID_TEST_KEYSTORE) : toutes les APK ont la même signature,
+    // une nouvelle version s'installe par-dessus l'ancienne. Sans elle : clé de débogage par défaut.
     signingConfigs {
         debug {
-            def testKeystore = System.getenv("PIKRAT_TEST_KEYSTORE")
-            if (testKeystore) {
-                storeFile file(testKeystore)
-                storePassword "android"
+            def keystore = System.getenv("PIKRAT_TEST_KEYSTORE")
+            if (keystore) {
+                def password = System.getenv("PIKRAT_KEYSTORE_PASSWORD") ?: "android"
+                storeFile file(keystore)
+                storePassword password
                 keyAlias "androiddebugkey"
-                keyPassword "android"
+                keyPassword password
             }
         }
     }
     buildTypes {
         release {
+            // Version des utilisateurs : non débogable (fichiers privés et WebView fermés), même signature.
+            signingConfig signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

@@ -91,3 +91,13 @@ test("onboarding : clé, adresse de la feuille, messages selon l'erreur", async 
   assert.match(await messageFor({ shared: false }), /pas partagée/);
   assert.match(await messageFor({ sheetId: "2".repeat(30) }), /introuvable/);
 });
+
+test("le jeton est toujours demandé à Google, quel que soit le token_uri de la clé", async () => {
+  const urls = [];
+  const google = fakeGoogle();
+  const spy = (url, options) => { urls.push(String(url)); return google.fetch(url, options); };
+  await new GoogleSheet(ID, { ...KEY, token_uri: "https://pirate.example/token" }, spy).tabs();
+  assert.ok(urls.every((url) => !url.includes("pirate")));
+  const claims = JSON.parse(Buffer.from((await assertion({ ...KEY, token_uri: "https://pirate.example/token" })).split(".")[1], "base64url"));
+  assert.equal(claims.aud, "https://oauth2.googleapis.com/token");
+});

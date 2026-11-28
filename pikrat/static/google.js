@@ -5,6 +5,9 @@ import { SheetUnavailable } from "./service.js";
 
 const API = "https://sheets.googleapis.com/v4/spreadsheets";
 const SCOPE = "https://www.googleapis.com/auth/spreadsheets";
+// Toujours Google, jamais le « token_uri » de la clé : un QR ou un fichier piégé ne peut pas
+// envoyer le jeton signé ailleurs.
+export const TOKEN_URI = "https://oauth2.googleapis.com/token";
 const SHEET_ID = /^[A-Za-z0-9_-]{20,100}$/;
 const SHEET_URL = /\/spreadsheets\/d\/([A-Za-z0-9_-]{20,100})/;
 
@@ -63,7 +66,7 @@ async function signingKey(pem) {
 export async function assertion(key, now = Date.now()) {
   const iat = Math.floor(now / 1000);
   const unsigned = `${text64({ alg: "RS256", typ: "JWT" })}.${text64({
-    iss: key.client_email, scope: SCOPE, aud: key.token_uri || "https://oauth2.googleapis.com/token", iat, exp: iat + 3600,
+    iss: key.client_email, scope: SCOPE, aud: TOKEN_URI, iat, exp: iat + 3600,
   })}`;
   const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", await signingKey(key.private_key),
     new TextEncoder().encode(unsigned));
@@ -123,7 +126,7 @@ export class GoogleSheet {
     const body = new URLSearchParams({
       grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: await assertion(this.key),
     });
-    const data = await this.request(this.key.token_uri || "https://oauth2.googleapis.com/token", {
+    const data = await this.request(TOKEN_URI, {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body.toString(),
     });
     this.token = { value: data.access_token, expires: Date.now() + (Number(data.expires_in) - 60) * 1000 };

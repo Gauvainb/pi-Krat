@@ -2,11 +2,10 @@
 // Le QR contient l'adresse de la feuille, l'adresse du compte de service et sa clé privée sous forme
 // binaire (~1,3 Ko), en base45 (RFC 9285) : le mode « alphanumérique » des QR codes, le plus compact
 // pour ces données (c'est le format des certificats européens).
-import { SetupError } from "./google.js";
+import { SetupError, TOKEN_URI } from "./google.js";
 
 export const PREFIX = "PIKRAT1:";
 const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
-const DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token";
 
 export function base45Encode(bytes) {
   let out = "";
@@ -55,7 +54,6 @@ function pem(bytes) {
 /** Texte du QR code pour une source Google Sheets enregistrée ({ sheetId, key }). */
 export function encodeShare({ sheetId, key }) {
   const head = { s: sheetId, e: key.client_email };
-  if (key.token_uri && key.token_uri !== DEFAULT_TOKEN_URI) head.t = key.token_uri;
   const meta = new TextEncoder().encode(JSON.stringify(head));
   const bytes = new Uint8Array(meta.length + 1 + der(key.private_key).length);
   bytes.set(meta, 0);
@@ -76,7 +74,7 @@ export function decodeShare(text) {
     return {
       source: "sheets",
       sheetId: head.s,
-      key: { type: "service_account", client_email: head.e, private_key: pem(keyBytes), token_uri: head.t || DEFAULT_TOKEN_URI },
+      key: { type: "service_account", client_email: head.e, private_key: pem(keyBytes), token_uri: TOKEN_URI },
     };
   } catch {
     throw refuse();
