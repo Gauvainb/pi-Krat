@@ -327,3 +327,15 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .import-confirm { margin-top: 16px; font-size: 13.5px; line-height: 1.5; }
 .import-confirm .form-actions { flex-wrap: wrap; }
 .import-confirm .form-actions button { flex: 1 1 140px; }
+
+/* Répartition par région : carte de France */
+.region-map { width: 100%; }
+.region-map svg { display: block; width: min(100%, 360px); height: auto; margin: 26px auto 0; overflow: visible; }
+.map-bg, .map-region.empty { fill: var(--hi); stroke: var(--line); stroke-width: 1; }
+.map-region { stroke-width: 1; stroke-linejoin: round; transition: opacity 0.2s, stroke-width 0.2s; }
+.map-region:not(.empty) { fill: currentColor; stroke: currentColor; cursor: pointer; }
+.region-map.has-selection .map-region:not(.selected) { opacity: 0.22; }
+.map-region.selected { stroke: var(--gold); stroke-width: 4; }
+.region-note { min-height: 18px; margin: 12px 4px 0; text-align: center; font-size: 12px; color: var(--muted); }
+button.breakdown-row { width: 100%; text-align: left; border-radius: 12px; padding-left: 8px; padding-right: 8px; }
+button.breakdown-row[aria-pressed="true"] { background: var(--sel); }

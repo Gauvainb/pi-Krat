@@ -1,5 +1,7 @@
 // Aucune donnée de la cave n'est injectée en HTML : tout passe par textContent.
 import { ImportError, readImport } from "./cellar.js";
+import { VIEWBOX, BACKGROUND, REGION_PATHS } from "./carte.js";
+import { OTHER, WINE_REGIONS, regionOf } from "./regions.js";
 import { serverStore } from "./store-server.js";
 import { localStore } from "./store-local.js";
 
@@ -242,7 +244,64 @@ function dot(color) {
 }
 
 // Totaux par type, région et millésime, calculés sur les vins en stock.
-const BREAKDOWNS = [["Type", (w) => w.type], ["Région", (w) => w.region], ["Millésime", (w) => String(w.year)]];
+const BREAKDOWNS = [["Type", (w) => w.type], ["Région", (w) => regionOf(w.region).label], ["Millésime", (w) => String(w.year)]];
+const REGION_TAB = 1;
+const WINE_REGION_LABELS = new Map(WINE_REGIONS.map((r) => [r.key, r.label]));
+let selectedRegion = null;  // nom affiché de la région mise en évidence sur la carte
+const SVG = "http://www.w3.org/2000/svg";
+
+// Carte construite une fois ; chaque contour garde le nom de sa région.
+function regionMap() {
+  if ($("regionMap").firstChild) return $("regionMap").firstChild;
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", VIEWBOX);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Carte des régions viticoles françaises");
+  const shape = (d, className) => {
+    const path = document.createElementNS(SVG, "path");
+    path.setAttribute("d", d);
+    path.setAttribute("class", className);
+    return path;
+  };
+  svg.append(shape(BACKGROUND, "map-bg"));
+  for (const [key, d] of Object.entries(REGION_PATHS)) {
+    const path = shape(d, "map-region");
+    path.dataset.key = key;
+    svg.append(path);
+  }
+  $("regionMap").append(svg);
+  return svg;
+}
+
+function selectRegion(label, total) {
+  selectedRegion = selectedRegion === label ? null : label;
+  renderBreakdown(total);
+}
+
+function renderRegionMap(rows, colors, total) {
+  const svg = regionMap();
+  const colorOf = new Map(rows.map(([label], i) => [label, colors[i]]));
+  for (const path of svg.querySelectorAll(".map-region")) {
+    const label = WINE_REGION_LABELS.get(path.dataset.key);
+    const color = colorOf.get(label);
+    path.classList.toggle("empty", !color);
+    path.classList.toggle("selected", label === selectedRegion);
+    path.style.color = color || "";  // remplissage et contour suivent la couleur ; le CSS garde la main sur la sélection
+    path.onclick = color ? () => selectRegion(label, total) : null;
+    path.replaceChildren(Object.assign(document.createElementNS(SVG, "title"),
+      { textContent: color ? `${label} : ${plural(rows.find((r) => r[0] === label)[1], "bouteille")}` : label }));
+  }
+  $("regionMap").classList.toggle("has-selection", Boolean(selectedRegion));
+  let note = "Touchez une région ou une ligne pour la situer.";
+  if (selectedRegion === OTHER.label) {
+    const names = [...new Set(data.wines.filter((w) => w.bottles > 0 && regionOf(w.region) === OTHER).map((w) => w.region))];
+    note = `Autre (hors France ou région non reconnue) : ${names.join(", ")}`;
+  } else if (selectedRegion) {
+    const count = rows.find((r) => r[0] === selectedRegion)[1];
+    note = `${selectedRegion} : ${plural(count, "bouteille")}, ${Math.round((count / total) * 100)} % de la cave`;
+  }
+  $("regionNote").textContent = note;
+}
 const PALETTE = ["#8e2a3c", "#d9c48e", "#c9a96e", "#d98a8f", "#b56a76", "#a9b89e", "#c8893a", "#6b3a4a", "#c99aa6", "#7d756d"];
 
 function renderBreakdown(total) {
@@ -255,10 +314,13 @@ function renderBreakdown(total) {
     return tab;
   }));
   const key = BREAKDOWNS[breakdownTab][1];
+  const onMap = breakdownTab === REGION_TAB;
   const counts = new Map();
   for (const w of data.wines) if (w.bottles > 0) counts.set(key(w), (counts.get(key(w)) || 0) + w.bottles);
   const rows = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr"));
-  const colors = rows.map(([label], i) => (breakdownTab === 0 ? typeColor(label) : PALETTE[i % PALETTE.length]));
+  const colors = rows.map(([label], i) => (breakdownTab === 0 ? typeColor(label)
+    : onMap && label === OTHER.label ? "var(--t-autre)" : PALETTE[i % PALETTE.length]));
+  if (onMap && !rows.some(([label]) => label === selectedRegion)) selectedRegion = null;
   let start = 0;
   const stops = rows.map(([, count], i) => {
     const end = start + (count / total) * 100;
@@ -267,9 +329,18 @@ function renderBreakdown(total) {
     return stop;
   });
   $("donut").style.background = total ? `conic-gradient(${stops.join(", ")})` : "var(--line)";
+  $("donut").hidden = onMap;
+  $("regionMap").hidden = !onMap;
+  $("regionNote").hidden = !onMap;
+  if (onMap) renderRegionMap(rows, colors, total);
   $("donutTotal").textContent = total;
   $("breakdownBody").replaceChildren(...rows.map(([label, count], i) => {
-    const line = el("div", "breakdown-row");
+    const line = el(onMap ? "button" : "div", "breakdown-row");
+    if (onMap) {
+      line.type = "button";
+      line.setAttribute("aria-pressed", label === selectedRegion);
+      line.addEventListener("click", () => selectRegion(label, total));
+    }
     line.append(dot(colors[i]), el("span", "breakdown-label", label), el("span", "breakdown-count", count),
       el("span", "breakdown-pct", `${Math.round((count / total) * 100)} %`));
     return line;

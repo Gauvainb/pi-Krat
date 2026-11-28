@@ -22,6 +22,8 @@ FILES = {
     "/service.js": ("service.js", "text/javascript; charset=utf-8"),
     "/store-local.js": ("store-local.js", "text/javascript; charset=utf-8"),
     "/store-server.js": ("store-server.js", "text/javascript; charset=utf-8"),
+    "/regions.js": ("regions.js", "text/javascript; charset=utf-8"),
+    "/carte.js": ("carte.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/cormorant.woff2": ("cormorant.woff2", "font/woff2"),
     "/inter.woff2": ("inter.woff2", "font/woff2"),
