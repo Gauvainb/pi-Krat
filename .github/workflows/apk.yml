@@ -1,0 +1,44 @@
+# Construit l'APK (version de test, signée avec la clé de débogage) à chaque PR et à chaque push sur
+# develop / main qui touche l'interface ou l'appli Android. Téléchargeable dans les artefacts du run.
+name: apk
+
+on:
+  pull_request:
+    paths: ["app/**", "pikrat/static/**", ".github/workflows/apk.yml"]
+  push:
+    branches: [develop, main]
+    paths: ["app/**", "pikrat/static/**", ".github/workflows/apk.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"  # requis par Capacitor 8
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: Appli web + projet Android
+        working-directory: app
+        run: |
+          npm ci --no-audit --no-fund
+          sh build-web.sh
+          npx cap sync android
+      - name: Compilation
+        working-directory: app/android
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pikrat-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30

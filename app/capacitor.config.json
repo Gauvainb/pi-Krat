@@ -1,0 +1,8 @@
+{
+  "appId": "fr.pikrat.app",
+  "appName": "Pi-Krat",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}

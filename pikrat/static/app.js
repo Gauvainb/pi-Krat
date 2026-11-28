@@ -3,10 +3,14 @@ import { ImportError, readImport } from "./cellar.js";
 import { VIEWBOX, BACKGROUND, REGION_PATHS } from "./carte.js";
 import { OTHER, WINE_REGIONS, regionOf } from "./regions.js";
 import { serverStore } from "./store-server.js";
-import { localStore } from "./store-local.js";
+import { fileStorage, localStore } from "./store-local.js";
+import { isNative, plugin } from "./native.js";
 
-// Même interface, deux sources : la feuille du serveur (installation locale) ou la cave du téléphone.
-const store = document.documentElement.dataset.edition === "local" ? localStore() : serverStore();
+// Même interface, deux sources : la feuille du serveur (installation locale) ou la cave du téléphone
+// (fichier dans l'APK, stockage du navigateur dans l'aperçu).
+const store = document.documentElement.dataset.edition === "local"
+  ? localStore(isNative() ? { storage: fileStorage(await plugin("Filesystem")) } : {})
+  : serverStore();
 const LOCAL = store.kind === "local";
 const WHERE = LOCAL ? "votre cave" : "la feuille";
 
