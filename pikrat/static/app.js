@@ -74,6 +74,10 @@ async function load() {
   try {
     const snapshot = await store.load();
     if (sequence !== loadSequence) return;
+    for (const { id, delta } of moveQueue) {  // clics pas encore envoyés : toujours affichés
+      const wine = snapshot.wines.find((w) => w.id === id);
+      if (wine) wine.bottles += delta;
+    }
     data = snapshot;
     sheetName = snapshot.sheet_name;
     syncedAt = Date.now();
@@ -212,9 +216,24 @@ function render() {
   renderList();
 }
 
+// « Annuler » reste proposé UNDO_DELAY après le dernier mouvement ; l'anneau montre le temps restant.
+const UNDO_DELAY = 10000;
+let undoTimer = null;
+
 function renderHistory(hide) {
+  clearTimeout(undoTimer);
+  const left = lastMove ? lastMove.expires - Date.now() : 0;
+  if (lastMove && !(left > 0)) setLastMove(null, false);  // délai écoulé (aussi après un rechargement)
   $("historyBar").hidden = hide || !lastMove;
-  if (lastMove) $("historyText").textContent = seriesLabel(lastMove);
+  if (hide || !lastMove) return;
+  $("historyText").textContent = signed(netOf(lastMove));
+  $("undoBtn").setAttribute("aria-label", `Annuler : ${seriesLabel(lastMove)}`);
+  $("undoBtn").title = `Annuler : ${seriesLabel(lastMove)}`;
+  const ring = $("undoRing");
+  ring.style.animation = "none";
+  void ring.getBoundingClientRect();  // relance l'animation, reprise au temps déjà écoulé
+  ring.style.animation = `undo-countdown ${UNDO_DELAY}ms linear ${left - UNDO_DELAY}ms forwards`;
+  undoTimer = setTimeout(() => { setLastMove(null, false); renderHistory(); }, left);
 }
 
 function renderChips(total) {
@@ -426,7 +445,7 @@ function card(wine) {
     const node = el("button", "stepper-btn raised", text);
     node.type = "button";
     node.setAttribute("aria-label", `${label} ${wine.name} ${wine.year}`);
-    node.disabled = busy || (delta < 0 && wine.bottles === 0);
+    node.disabled = delta < 0 && wine.bottles === 0;  // pas désactivé pendant une écriture : le clic part en file
     node.addEventListener("click", () => move(wine, delta));
     return node;
   };
@@ -439,8 +458,9 @@ function card(wine) {
   return root;
 }
 
-function setLastMove(move) {
-  lastMove = move;
+// `restart` : un nouveau mouvement redonne UNDO_DELAY pour annuler.
+function setLastMove(move, restart = true) {
+  lastMove = move && restart ? { ...move, expires: Date.now() + UNDO_DELAY } : move;
   if (move) sessionStorage.setItem("lastMove", JSON.stringify(move));
   else sessionStorage.removeItem("lastMove");
 }
@@ -478,6 +498,7 @@ async function write(request, onSuccess, onRefused) {
     if (data) renderList();
   }
   await load();
+  if (moveQueue.length && !busy) sendMoves();  // clics tapés pendant cette écriture
 }
 
 const signed = (delta) => (delta > 0 ? `+${delta}` : delta < 0 ? `−${-delta}` : "±0");
@@ -485,14 +506,36 @@ const netOf = (series) => series.steps.reduce((sum, step) => sum + step.delta, 0
 const seriesLabel = (series) => `${signed(netOf(series))} ${series.name}`;
 
 // Une autre action (ajout, modification, suppression) termine la série : le clic suivant en ouvre une autre.
-const closeSeries = () => { if (lastMove && lastMove.open) setLastMove({ ...lastMove, open: false }); };
+const closeSeries = () => { if (lastMove && lastMove.open) setLastMove({ ...lastMove, open: false }, false); };
+
+// Clics +/− tapés pendant une écriture : affichés tout de suite, envoyés ensuite, regroupés par vin.
+const moveQueue = [];
 
 function move(wine, delta) {
-  write(() => store.move(wine.id, delta), (result) => {
+  const shown = data && data.wines.find((w) => w.id === wine.id);
+  if (!shown || shown.bottles + delta < 0 || shown.bottles + delta > 9999) return;
+  shown.bottles += delta;
+  render();
+  const last = moveQueue[moveQueue.length - 1];
+  if (last && last.id === wine.id) last.delta += delta;
+  else moveQueue.push({ id: wine.id, delta });
+  sendMoves();
+}
+
+async function sendMoves() {
+  while (moveQueue.length && !busy) {
+    const { id, delta } = moveQueue[0];
+    moveQueue.shift();
+    if (delta !== 0) await sendMove(id, delta);
+  }
+}
+
+function sendMove(wineId, delta) {
+  return write(() => store.move(wineId, delta), (result) => {
     const step = { id: result.id, delta };
-    const series = lastMove && lastMove.open && lastMove.wine === wine.id
+    const series = lastMove && lastMove.open && lastMove.wine === wineId
       ? { ...lastMove, steps: [...lastMove.steps, step] }
-      : { wine: wine.id, name: result.name, steps: [step], open: true };
+      : { wine: wineId, name: result.name, steps: [step], open: true };
     setLastMove(series);
     const net = netOf(series);
     showToast(`${seriesLabel(series)} (${net >= 0 ? "Total" : "Reste"} : ${result.total})`, true);

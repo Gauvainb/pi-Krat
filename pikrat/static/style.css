@@ -100,24 +100,33 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 /* Compteur (information : à plat) */
 .stats-card {
   margin-top: 26px; border: 1px solid var(--line); border-radius: 26px;
-  padding: 22px 22px 20px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px;
+  padding: 22px 22px 20px; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px;
 }
 .stats-num { font: 500 60px/0.9 var(--serif); font-variant-numeric: lining-nums; }
 .stats-label { font-size: 14px; color: var(--muted); margin-left: 8px; letter-spacing: 0.04em; }
-.stats-meta { font-size: 12px; color: var(--muted); margin-top: 10px; }
+.stats-group { white-space: nowrap; }
+.stats-card > div:first-child { flex: 1 1 auto; display: grid; grid-template-columns: minmax(min-content, 1fr); }
+/* Une seule ligne, de la largeur du total : l'anneau « Annuler » ne change jamais la hauteur de la carte
+   et ne recouvre jamais le texte. */
+.stats-meta { font-size: 12px; color: var(--muted); margin-top: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 0; min-width: 100%; }
 .stats-side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; flex: none; }
 .sync-time { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 .sync-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 17px; font-size: 12px; color: var(--muted); }
 .sync-btn svg { width: 14px; height: 14px; }
 
-/* Dernier mouvement */
-.history-bar {
-  margin-top: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 18px; padding: 10px 10px 10px 16px;
+/* Dernier mouvement : dans la carte du haut, sans changer sa hauteur ; anneau = temps restant pour annuler */
+.undo-slot { flex: none; align-self: center; }
+.undo-ring {
+  position: relative; width: 48px; height: 48px; border-radius: 50%; color: var(--gold);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1;
 }
-.history-bar strong { color: var(--text); font-weight: 500; }
-.history-undo-btn { flex: none; height: 32px; padding: 0 12px; border-radius: 16px; font-size: 12px; color: var(--gold); }
+.undo-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); stroke-width: 2.5; }
+.ring-track { stroke: var(--line); }
+.ring { stroke: var(--gold); stroke-dasharray: 100; stroke-dashoffset: 0; stroke-linecap: round; }
+@keyframes undo-countdown { to { stroke-dashoffset: 100; } }
+.undo-arrow { font-size: 15px; }
+.undo-net { font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* Recherche et filtres */
 .controls { margin-top: 24px; }
