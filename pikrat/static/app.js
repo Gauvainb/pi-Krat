@@ -240,13 +240,19 @@ async function runAlerts() {
   }
 }
 
-async function syncAlerts(wines) {
-  const saved = JSON.parse(localStorage.getItem(ALERTS_KEY) || "{}");
-  if (saved.refused) return;  // notifications refusées : on ne redemande pas à chaque ouverture
-  const plan = planAlerts(wines, new Date(), saved);
-  const ln = await plugin("LocalNotifications");
+const alertSettings = () => JSON.parse(localStorage.getItem(ALERTS_KEY) || "{}");
+
+async function cancelReminders(ln) {
   const pending = (await ln.getPending()).notifications;
   if (pending.length) await ln.cancel({ notifications: pending.map((n) => ({ id: n.id })) });
+}
+
+async function syncAlerts(wines) {
+  const saved = alertSettings();
+  if (saved.refused || saved.off) return;  // refusées ou coupées : rien, et on ne redemande pas
+  const plan = planAlerts(wines, new Date(), saved);
+  const ln = await plugin("LocalNotifications");
+  await cancelReminders(ln);
   if (!plan.immediate.length && !plan.reminders.length) {
     localStorage.setItem(ALERTS_KEY, JSON.stringify(plan.state));
     return;
@@ -850,7 +856,48 @@ function save(event) {
 // Ma cave : export / import. La validation complète du fichier a lieu avant toute écriture.
 let importing = null; // contenu JSON du fichier choisi, en attente du choix « fusionner / remplacer »
 
+function renderSettings() {
+  $("sourceText").textContent = LOCAL ? "Cave enregistrée sur ce téléphone" : `Cave dans Google Sheets : « ${sheetName} »`;
+  const version = document.querySelector('meta[name="pikrat-version"]');
+  $("versionText").textContent = `Pi-Krat ${version ? version.content : "(installation locale)"}`;
+  $("alertsZone").hidden = !(LOCAL && isNative());
+  const saved = alertSettings();
+  $("alertsToggle").checked = !saved.off && !saved.refused;
+  $("alertsHint").textContent = saved.refused
+    ? "Autorisation refusée : activez pour la redemander (ou dans les réglages Android de Pi-Krat)."
+    : "Le 30/06 de l'année de fin de garde, à 9 h, même appli fermée.";
+}
+
+async function toggleAlerts() {
+  const on = $("alertsToggle").checked;
+  const saved = alertSettings();
+  delete saved.refused;
+  if (on) delete saved.off; else saved.off = true;
+  localStorage.setItem(ALERTS_KEY, JSON.stringify(saved));
+  try {
+    const ln = await plugin("LocalNotifications");
+    if (on) {
+      let permission = await ln.checkPermissions();
+      if (permission.display !== "granted") permission = await ln.requestPermissions();
+      if (permission.display !== "granted") {
+        localStorage.setItem(ALERTS_KEY, JSON.stringify({ ...saved, refused: true }));
+        renderSettings();
+        return showToast("Notifications refusées par Android");
+      }
+      await runAlerts();
+      showToast("Notifications de garde activées");
+    } else {
+      await cancelReminders(ln);
+      showToast("Notifications de garde coupées");
+    }
+  } catch (error) {
+    console.error("alertes", error);
+  }
+  renderSettings();
+}
+
 function toggleCellar(open) {
+  if (open) renderSettings();
   $("cellarModal").classList.toggle("open", open);
   $("importConfirm").hidden = true;
   $("importError").hidden = true;
@@ -969,6 +1016,7 @@ $("cellarModal").addEventListener("click", (event) => {
   if (event.target === $("cellarModal") || event.target.closest("[data-close-cellar]")) toggleCellar(false);
 });
 $("exportBtn").addEventListener("click", exportCellar);
+$("alertsToggle").addEventListener("change", toggleAlerts);
 $("importBtn").addEventListener("click", () => $("importFile").click());
 $("importFile").addEventListener("change", chooseImport);
 // Le sélecteur de fichiers d'Android grise souvent les .json (type mal reconnu) : pas de filtre dans
