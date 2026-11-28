@@ -84,10 +84,23 @@
       <p class="state-last" id="errorLast"></p>
     </div>
 
+    <section class="share-view" id="shareView" role="dialog" aria-modal="true" aria-labelledby="shareTitle" hidden>
+      <h2 class="state-title" id="shareTitle">Partager la cave</h2>
+      <p class="state-desc">Sur le téléphone de votre proche : installer Pi-Krat, choisir Google Sheets, puis « Scanner le QR code d'un proche ».</p>
+      <div class="share-qr" id="shareQr"></div>
+      <p class="cellar-hint">Ce code donne accès à toute la cave, en lecture et en écriture : ne le montrez qu'à vos proches.</p>
+      <button type="button" class="btn-primary" id="shareClose">Fermer</button>
+    </section>
+
     <section id="viewSetup" class="setup-view" aria-labelledby="setupTitle" hidden>
       <h2 class="state-title" id="setupTitle">Bienvenue dans Pi-Krat</h2>
       <p class="state-desc">Votre cave vivra dans un Google Sheets qui vous appartient. Quatre étapes, une seule fois.</p>
       <form id="setupForm" autocomplete="off">
+        <div class="setup-scan" id="setupScanZone" hidden>
+          <button type="button" class="btn-primary" id="setupScan">Scanner le QR code d'un proche</button>
+          <p class="cellar-hint">Un proche a déjà sa cave Pi-Krat dans Google Sheets ? Sur son téléphone : Paramètres › Partager la cave. Vous partagerez la même cave, rien d'autre à faire.</p>
+          <h3 class="settings-title">Ou créer votre propre feuille</h3>
+        </div>
         <ol class="setup-steps">
           <li>
             <h3>Créer l'accès Google</h3>
@@ -249,6 +262,7 @@
         </div>
         <p class="cellar-hint" id="sourceHint"></p>
         <button type="button" class="btn-link" id="sourceSetup" hidden>Changer de feuille ou de clé</button>
+        <button type="button" class="btn-secondary raised" id="shareBtn" hidden>Partager la cave avec un proche</button>
       </div>
       <h3 class="settings-title">Ma cave</h3>
       <div class="cellar-action">

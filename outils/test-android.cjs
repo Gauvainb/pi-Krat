@@ -72,6 +72,21 @@ const until = async (fn, ms = 8000) => { const end = Date.now() + ms; while (Dat
   await p.click('#breakdownBtn'); await p.click('#breakdownTabs button:has-text("Région")'); await p.waitForTimeout(500);
   assert(await p.locator('.map-region.selected, .map-region:not(.empty)').count() === 1, 'Répartition › Région : la Bourgogne sur la carte');
   await device.screenshot({ path: '/tmp/android-carte.png' });
+  // Partage par QR code : le scanner ouvre la caméra d'Android et rend la main à Pi-Krat.
+  await p.click('[data-close-breakdown]');
+  await p.waitForTimeout(500);
+  await p.click('#cellarBtn'); await p.click('#sourceChoice [data-source="sheets"]');
+  assert(await until(() => p.isVisible('#setupScan')), 'Google Sheets › assistant : « Scanner le QR code d\'un proche »');
+  await p.click('#setupScan');
+  await new Promise((r) => setTimeout(r, 2500));
+  await tapText(/^(While using the app|Pendant l'utilisation de l'appli|Only this time|Uniquement cette fois-ci)$/).catch(() => {});
+  assert(await until(async () => /OSBARCScannerActivity/.test(await sh('dumpsys activity activities | grep -i topResumedActivity')), 10000), 'la caméra du scanner s\'ouvre');
+  await device.screenshot({ path: '/tmp/android-scan.png' });
+  await sh('input keyevent KEYCODE_BACK');
+  assert(await until(async () => /fr.pikrat.app\/.MainActivity/.test(await sh('dumpsys activity activities | grep -i topResumedActivity'))), 'retour (scan annulé) : de nouveau dans Pi-Krat');
+  await p.waitForTimeout(800);
+  assert(await p.isVisible('#viewSetup') && await p.isHidden('#setupError'), 'scan annulé : assistant intact, aucun message d\'erreur');
+  await p.click('#setupBack'); await p.waitForTimeout(800);
   assert(errors.length === 0, 'aucune erreur JS ' + errors.join(' | '));
   await device.close();
 })().catch(e => { console.error(e.message.split('\n')[0]); process.exit(1); });

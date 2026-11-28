@@ -13,3 +13,4 @@ sed -i "s|<meta charset=\"UTF-8\">|<meta charset=\"UTF-8\">\n  <meta name=\"pikr
 # Cœur de Capacitor (module autonome), chargé à la demande par native.js dans l'APK seulement.
 CORE=app/node_modules/@capacitor/core/dist/index.js
 [ -f "$CORE" ] && cp "$CORE" app/www/capacitor-core.js || true
+cp app/node_modules/qrcode-generator/dist/qrcode.mjs app/www/qrcode.mjs  # QR du partage de cave (licence MIT)
