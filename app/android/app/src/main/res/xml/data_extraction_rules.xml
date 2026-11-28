@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ : la clé Google (pikrat-source.json) ne part ni dans la sauvegarde ni dans un
+     transfert de téléphone ; la cave « Sur ce téléphone » et le reste, si. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="pikrat-source.json" />
+        <exclude domain="file" path="pikrat-source.json.tmp" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="pikrat-source.json" />
+        <exclude domain="file" path="pikrat-source.json.tmp" />
+    </device-transfer>
+</data-extraction-rules>

@@ -10,7 +10,7 @@ const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 20
 const KEY = { type: "service_account", client_email: "pi-krat-admin@pi-krat.iam.gserviceaccount.com",
   private_key: privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: "https://oauth2.googleapis.com/token",
   project_id: "pi-krat", private_key_id: "abc" };
-const SHEET = "1p2CEHvqhUbvE3O2XtGuXkcXxrJI2MXCA7Jwz1GHd9bg";
+const SHEET = "1FauxIdentifiantDeFeuillePikratPourLesTests_";
 
 test("base45 : exemples de la RFC 9285 et aller-retour", () => {
   const enc = (s) => base45Encode(new TextEncoder().encode(s));
@@ -48,4 +48,9 @@ test("le QR code tient dans une taille lisible par une caméra de téléphone", 
   const modules = qr.getModuleCount();
   assert.ok(modules <= 129, `${modules} modules de côté`);  // version 28 en L
   console.log(`# QR : ${text.length} caractères, ${modules}×${modules} modules (correction L)`);
+});
+
+test("un QR code ne peut pas détourner l'échange de jeton hors de Google", async () => {
+  const text = encodeShare({ sheetId: SHEET, key: { ...KEY, token_uri: "https://pirate.example/token" } });
+  assert.equal(decodeShare(text).key.token_uri, "https://oauth2.googleapis.com/token");
 });

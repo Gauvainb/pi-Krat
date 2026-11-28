@@ -13,7 +13,8 @@ set -- $RUN
 mkdir -p "$DOSSIER" && find "$DOSSIER" -mindepth 1 -delete  # dossier gardé : l'émulateur le voit toujours
 gh run download "$1" -R Gauvainb/pi-Krat -n pikrat-apk -D "$DOSSIER"
 VERSION=$(echo "$2" | cut -c1-7)
-mv "$DOSSIER/app-debug.apk" "$DOSSIER/pikrat-$VERSION.apk"
+# Artefact : release/app-release.apk (pour le téléphone) et debug/app-debug.apk (émulateur, débogable).
+mv "$DOSSIER/release/app-release.apk" "$DOSSIER/pikrat-$VERSION.apk" && rmdir "$DOSSIER/release"
 cat > "$DOSSIER/index.html" <<HTML
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Pi-Krat APK de test</title><body style="font:18px sans-serif;padding:24px">
