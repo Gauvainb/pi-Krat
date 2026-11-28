@@ -49,7 +49,10 @@ let loadStarted = 0;
 let toastTimer = null;
 const ignored = new Set();
 let grapes = [];          // cépages du formulaire ouvert
-let lastMove = JSON.parse(sessionStorage.getItem("lastMove") || "null");  // mouvement de CET appareil
+// Dernière série de mouvements de CET appareil : { wine, name, steps: [{ id, delta }], open }.
+// Les +/− successifs sur un même vin s'ajoutent à la série ; « Annuler » la défait en entier.
+let lastMove = JSON.parse(sessionStorage.getItem("lastMove") || "null");
+if (lastMove && !Array.isArray(lastMove.steps)) lastMove = null;  // ancien format (une seule étape)
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -209,7 +212,7 @@ function render() {
 
 function renderHistory(hide) {
   $("historyBar").hidden = hide || !lastMove;
-  if (lastMove) $("historyText").textContent = lastMove.label;
+  if (lastMove) $("historyText").textContent = seriesLabel(lastMove);
 }
 
 function renderChips(total) {
@@ -406,24 +409,50 @@ async function write(request, onSuccess, onRefused) {
   await load();
 }
 
-const signed = (delta) => (delta > 0 ? `+${delta}` : `−${-delta}`);
+const signed = (delta) => (delta > 0 ? `+${delta}` : delta < 0 ? `−${-delta}` : "±0");
+const netOf = (series) => series.steps.reduce((sum, step) => sum + step.delta, 0);
+const seriesLabel = (series) => `${signed(netOf(series))} ${series.name}`;
+
+// Une autre action (ajout, modification, suppression) termine la série : le clic suivant en ouvre une autre.
+const closeSeries = () => { if (lastMove && lastMove.open) setLastMove({ ...lastMove, open: false }); };
 
 function move(wine, delta) {
   write(() => store.move(wine.id, delta), (result) => {
-    setLastMove({ id: result.id, label: `${signed(delta)} ${result.name}` });
-    showToast(`${signed(delta)} ${result.name} (${delta > 0 ? "Total" : "Reste"} : ${result.total})`, true);
+    const step = { id: result.id, delta };
+    const series = lastMove && lastMove.open && lastMove.wine === wine.id
+      ? { ...lastMove, steps: [...lastMove.steps, step] }
+      : { wine: wine.id, name: result.name, steps: [step], open: true };
+    setLastMove(series);
+    const net = netOf(series);
+    showToast(`${seriesLabel(series)} (${net >= 0 ? "Total" : "Reste"} : ${result.total})`, true);
   });
 }
 
 function undo() {
   if (!lastMove) return;
-  const { id } = lastMove;
-  write(() => store.undo(id), (result) => {
-    setLastMove(null);
-    showToast(`Annulé : ${result.name}, ${result.total} bouteille(s)`);
-  }, (message, error) => {
-    if (error.status === 404) setLastMove(null);
-    showToast(message);
+  const series = lastMove;
+  const pending = [...series.steps];  // défaites de la plus récente à la plus ancienne
+  write(async () => {
+    let last;
+    try {
+      while (pending.length) {
+        try {
+          ({ result: last } = await store.undo(pending[pending.length - 1].id));
+        } catch (error) {
+          if (error.status === 404) pending.pop();  // étape expirée (serveur redémarré) : plus annulable
+          throw error;
+        }
+        pending.pop();
+      }
+    } finally {
+      // Quoi qu'il arrive (refus, panne), on ne garde que ce qui reste vraiment à annuler.
+      setLastMove(pending.length ? { ...series, steps: pending, open: false } : null);
+    }
+    return { result: last };
+  }, (result) => {
+    showToast(`Annulé : ${result.name}, ${plural(result.total, "bouteille")}`);
+  }, (message) => {
+    showToast(pending.length < series.steps.length ? `Annulation partielle : ${message}` : message);
   });
 }
 
@@ -578,6 +607,7 @@ function confirmDelete() {
   const w = editing;
   write(() => store.remove(w.id, seenOf(w)), (result) => {
     closeModal();
+    closeSeries();
     showToast(`Supprimé de ${WHERE} : ${result.name}`);
   }, (message) => {
     $("deleteConfirm").hidden = true;
@@ -598,12 +628,14 @@ function save(event) {
   if (editing) {
     write(() => store.edit(editing.id, seenOf(editing), fields), (result) => {
       closeModal();
+      closeSeries();
       showToast(result.changed ? `Fiche mise à jour : ${result.name}` : "Aucun changement");
     }, refused);
   } else {
     write(() => store.add(fields), (result) => {
       closeModal();
-      if (result.id) setLastMove({ id: result.id, label: `${signed(result.delta)} ${result.name}` });
+      if (result.id) setLastMove({ wine: null, name: result.name, steps: [{ id: result.id, delta: result.delta }], open: false });
+      else closeSeries();
       showToast(result.created
         ? `Ajouté à ${LOCAL ? "votre cave" : "la feuille « Cave »"} : ${result.name} (${result.total} bt.)`
         : `Vin déjà présent : +${result.delta} (total ${result.total}). Sa fiche n'a pas été modifiée.`, Boolean(result.id));
