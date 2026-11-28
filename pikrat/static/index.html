@@ -84,6 +84,27 @@
       <p class="state-last" id="errorLast"></p>
     </div>
 
+    <section class="tuto-view" id="tutoView" role="dialog" aria-modal="true" aria-labelledby="tutoTitle0" hidden>
+      <button type="button" class="btn-link tuto-skip" id="tutoSkip">Passer</button>
+      <div class="tuto-slide">
+        <div class="tuto-icon" aria-hidden="true">🍷</div>
+        <h2 class="state-title" id="tutoTitle0">Votre cave en un geste</h2>
+        <p class="state-desc">Chaque vin a ses boutons − et +. Une erreur ? « Annuler » remet tout comme avant, pendant 10 secondes. Touchez un vin pour ouvrir sa fiche.</p>
+      </div>
+      <div class="tuto-slide" hidden>
+        <div class="tuto-icon" aria-hidden="true">⏳</div>
+        <h2 class="state-title" id="tutoTitle1">Chaque vin au bon moment</h2>
+        <p class="state-desc">Indiquez sa durée de garde : Pi-Krat le marque « À boire » et vous prévient quand elle touche à sa fin. La répartition montre votre cave par type, région et millésime.</p>
+      </div>
+      <div class="tuto-slide" hidden>
+        <div class="tuto-icon" aria-hidden="true">🤝</div>
+        <h2 class="state-title" id="tutoTitle2">Sur ce téléphone, ou partagée</h2>
+        <p class="state-desc">Votre cave reste sur ce téléphone. Pour la partager avec un proche ou la piloter à la voix avec Gemini : Paramètres › Google Sheets. Exportez-la de temps en temps pour la sauvegarder.</p>
+      </div>
+      <div class="tuto-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+      <button type="button" class="btn-primary" id="tutoNext">Suivant</button>
+    </section>
+
     <section class="share-view" id="shareView" role="dialog" aria-modal="true" aria-labelledby="shareTitle" hidden>
       <h2 class="state-title" id="shareTitle">Partager la cave</h2>
       <p class="state-desc">Sur le téléphone de votre proche : installer Pi-Krat, choisir Google Sheets, puis « Scanner le QR code d'un proche ».</p>

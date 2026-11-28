@@ -378,3 +378,14 @@ button.breakdown-row[aria-pressed="true"] { background: var(--sel); }
 .share-qr { width: min(92vw, 440px); padding: 12px; border-radius: 12px; background: #fff; }
 .share-qr svg { display: block; width: 100%; height: auto; fill: #000; stroke: none; }
 .setup-scan { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+
+/* Tuto de la première ouverture (appli) */
+.tuto-view { position: fixed; inset: 0; z-index: 56; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 20px; padding: max(24px, env(safe-area-inset-top)) 28px max(32px, env(safe-area-inset-bottom)); background: var(--bg); text-align: center; }
+.tuto-view[hidden], .tuto-slide[hidden] { display: none; }
+.tuto-skip { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 18px; }
+.tuto-slide { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 360px; animation: fadeIn 0.25s ease; }
+.tuto-icon { font-size: 64px; line-height: 1; }
+.tuto-dots { display: flex; gap: 8px; }
+.tuto-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); opacity: 0.3; transition: opacity 0.2s, width 0.2s; }
+.tuto-dots span.on { width: 22px; border-radius: 4px; opacity: 1; }

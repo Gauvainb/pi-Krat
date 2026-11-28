@@ -17,6 +17,11 @@ const until = async (fn, ms = 8000) => { const end = Date.now() + ms; while (Dat
   const open = async () => { const w = await device.webView({ pkg: 'fr.pikrat.app' }); const p = await w.page(); await p.waitForTimeout(1500); return p; };
   let p = await open();
   const errors = []; p.on('pageerror', e => errors.push(e.message));
+  assert(await until(() => p.isVisible('#tutoView')), 'première ouverture : tuto, écran 1');
+  await p.click('#tutoNext'); await p.click('#tutoNext');
+  assert((await p.textContent('#tutoNext')) === "C'est parti", 'Suivant, Suivant : écran 3');
+  await p.click('#tutoNext');
+  assert(await until(() => p.isHidden('#tutoView')), 'C\'est parti : l\'appli');
   const add = async (name, year, bottles, garde) => {
     await p.click(await p.isVisible('#fabAdd') ? '#fabAdd' : '#viewEmpty [data-add]');
     await p.fill('#f-name', name); await p.click('.type-option:has-text("Rouge")');
