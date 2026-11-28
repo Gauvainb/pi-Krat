@@ -659,7 +659,9 @@ async function chooseImport() {
   }
   const bottles = wines.reduce((sum, w) => sum + w.bottles, 0);
   const current = data.wines.length;
+  const skipped = Array.isArray(importing.problems) ? importing.problems.length : 0;  // réponse du serveur
   $("importText").textContent = `Ce fichier contient ${plural(wines.length, "vin")} (${plural(bottles, "bouteille")}).`
+    + (skipped ? ` ${plural(skipped, "ligne")} à vérifier ne ${skipped > 1 ? "seront" : "sera"} pas importée${skipped > 1 ? "s" : ""}.` : "")
     + (current ? ` Votre cave en a ${current} : les ajouter, ou remplacer votre cave par ce fichier ?` : "");
   const choice = (label, mode, className) => {
     const button = el("button", className, label);
