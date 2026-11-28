@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Verre doré, vin bordeaux. Source de l'icône : régénérer avec app/assets/generer.sh -->
+  <path d="M380 300 C380 520 432 600 512 600 C592 600 644 520 644 300" fill="none" stroke="#c9a96e" stroke-width="34" stroke-linecap="round"/>
+  <path d="M392 420 L632 420 C622 540 578 584 512 584 C446 584 402 540 392 420 Z" fill="#8e2a3c"/>
+  <path d="M512 600 L512 760" stroke="#c9a96e" stroke-width="34" stroke-linecap="round"/>
+  <path d="M420 770 L604 770" stroke="#c9a96e" stroke-width="34" stroke-linecap="round"/>
+</svg>
