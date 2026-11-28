@@ -184,13 +184,24 @@ function showError(payload) {
 // puis envoyée une seule fois au serveur, qui vérifie l'accès avant de l'enregistrer.
 let setupKey = null;
 
-function startSheetsSetup() {
+// L'assistant s'ouvre pré-rempli avec la clé et la feuille déjà enregistrées : rien à ressaisir pour
+// changer seulement de feuille, ou après un passage par « Sur ce téléphone ».
+async function startSheetsSetup() {
   toggleCellar(false);
   showSetup();
+  const saved = await readSource().catch(() => ({}));
+  if (saved.key && saved.sheetId) {
+    setupKey = saved.key;
+    $("setupEmail").value = saved.key.client_email;
+    $("setupCopy").disabled = false;
+    $("setupSheet").value = sheetUrl(saved.sheetId);
+    $("setupKeyNote").hidden = false;
+  }
 }
 
 function showSetup() {
   data = null;
+  $("setupKeyNote").hidden = true;
   $("setupBack").hidden = !LOCAL;
   $("setupForm").hidden = false;
   $("copyOffer").hidden = true;
@@ -215,6 +226,7 @@ async function readSetupKey() {
   $("setupEmail").value = "";
   $("setupCopy").disabled = true;
   setupMessage("setupKeyError", "");
+  $("setupKeyNote").hidden = true;
   const file = $("setupKey").files[0];
   if (!file) return;
   try {
@@ -1195,7 +1207,7 @@ window.addEventListener("focus", refresh);
 setInterval(() => { if (data) $("syncTime").textContent = ago(syncedAt); }, 30000);
 $("setupBack").addEventListener("click", () => useSource("local"));
 $("copyNo").addEventListener("click", load);
-$("emptySheets").addEventListener("click", startSheetsSetup);
+$("emptySheets").addEventListener("click", () => useSource("sheets"));  // feuille déjà configurée : on la reprend
 $("sourceSetup").addEventListener("click", startSheetsSetup);
 for (const button of document.querySelectorAll("#sourceChoice button")) {
   button.addEventListener("click", () => { if (button.dataset.source !== store.kind) useSource(button.dataset.source); });
