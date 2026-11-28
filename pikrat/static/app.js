@@ -242,7 +242,9 @@ async function syncAlerts(wines) {
   }
   const toSend = (items, id, at) => {
     const { title, body } = notification(items);
-    return { id, title, body, largeBody: body, ...(at ? { schedule: { at } } : {}) };
+    // isExactNotification: false : « vers 9 h » suffit. Par défaut, le plugin exige une alarme exacte
+    // et ouvre les Réglages d'Android (« Alarmes et rappels ») si l'autorisation manque.
+    return { id, title, body, largeBody: body, isExactNotification: false, ...(at ? { schedule: { at } } : {}) };
   };
   await ln.schedule({ notifications: [
     ...(plan.immediate.length ? [toSend(plan.immediate, plan.todayId)] : []),
