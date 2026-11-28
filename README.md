@@ -70,7 +70,24 @@ Onglet **`Cave`**, en-têtes en ligne 1 (ordre libre, colonnes en plus ignorées
 
 Prérequis : Docker avec Compose, et un compte Google.
 
-### 1. Côté Google
+### Le plus simple : l'assistant
+
+```bash
+git clone https://github.com/Gauvainb/pi-krat.git && cd pi-krat
+docker compose up -d --build
+```
+
+puis ouvrir **http://localhost:8080** : sans réglage, Pi-Krat affiche un assistant en quatre étapes
+(créer l'accès Google, choisir le fichier de clé, partager une feuille vide, coller son adresse). Il
+vérifie l'accès, prépare la feuille et enregistre la clé et l'adresse dans le volume `pikrat-data`
+(fichiers lisibles par l'appli seule). Une fois configuré, l'assistant n'est plus accessible.
+
+> ⚠️ Tant que l'installation n'est pas faite, toute personne qui atteint l'appli peut la configurer :
+> faites-la depuis la machine elle-même (adresse par défaut), avant d'ouvrir l'accès au réseau.
+
+### Ou à la main
+
+#### 1. Côté Google
 
 1. [Google Cloud Console](https://console.cloud.google.com/) : créer un projet, puis activer
    **Google Sheets API** (APIs & Services > Library).
@@ -79,7 +96,7 @@ Prérequis : Docker avec Compose, et un compte Google.
 3. Créer la feuille (ou en reprendre une au format ci-dessus) et la **partager en Éditeur** avec
    l'adresse e-mail du compte de service.
 
-### 2. Sur le serveur
+#### 2. Sur le serveur
 
 ```bash
 git clone https://github.com/Gauvainb/pi-krat.git && cd pi-krat
@@ -105,7 +122,7 @@ puis `docker compose up -d`. Derrière un reverse proxy sur le même réseau Doc
 > ⚠️ **Pas d'authentification.** Toute personne qui atteint l'appli peut lire et modifier la cave.
 > Gardez-la sur un réseau privé (LAN, Tailscale, VPN), jamais exposée sur Internet.
 
-### 3. Vérifier
+### Vérifier
 
 ```bash
 docker compose ps                    # « healthy » après une minute environ
@@ -159,8 +176,9 @@ et `docker compose restart pikrat`. L'adresse du webhook est traitée comme un s
 
 | Variable | Rôle | Défaut |
 |---|---|---|
-| `SPREADSHEET_ID` | identifiant de la feuille (obligatoire, via `.env`) | |
-| `GOOGLE_KEY_FILE` | clé JSON du compte de service (obligatoire) | |
+| `SPREADSHEET_ID` | identifiant de la feuille (via `.env`) ; vide : réglages de l'assistant | |
+| `GOOGLE_KEY_FILE` | clé JSON du compte de service ; absente : réglages de l'assistant | |
+| `DATA_DIR` | où l'assistant enregistre clé et adresse (`config.json`) | `/data` |
 | `SHEET_NAME` | nom affiché dans l'appli | `Pi-Krat` |
 | `PIKRAT_PORT` | adresse publiée par Docker (`.env`) | `127.0.0.1:8080` |
 | `ALLOWED_HOSTS` | noms d'hôte acceptés (protection DNS rebinding, `.env`) | `localhost,127.0.0.1` |
@@ -179,6 +197,7 @@ python3 -m pikrat.preview --scenario probleme # lignes à vérifier (invalide + 
 python3 -m pikrat.preview --scenario vide     # fichier vierge
 python3 -m pikrat.preview --scenario entete   # en-tête manquant, écriture bloquée
 python3 -m pikrat.preview --scenario panne    # feuille inaccessible
+python3 -m pikrat.preview --scenario installation  # assistant (toute clé au bon format, feuille simulée)
 python3 -m pikrat.preview --alerte            # affiche le message d'alerte, n'envoie rien
 
 python3 -m unittest discover -s tests -t .    # un test est ignoré sans google-auth
@@ -186,7 +205,7 @@ python3 -m unittest discover -s tests -t .    # un test est ignoré sans google-
 
 Organisation : `cellar.py` (règles métier pures), `service.py` (opérations, verrou, relecture avant
 écriture), `sheets.py` (API Sheets + feuille simulée), `server.py` (API JSON + fichiers statiques),
-`alerts.py` (contrôle de garde), `static/` (interface).
+`alerts.py` (contrôle de garde), `setup.py` (assistant d'installation), `static/` (interface).
 
 ## Limites connues
 

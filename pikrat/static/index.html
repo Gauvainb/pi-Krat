@@ -75,6 +75,44 @@
       <p class="state-last" id="errorLast"></p>
     </div>
 
+    <section id="viewSetup" class="setup-view" aria-labelledby="setupTitle" hidden>
+      <h2 class="state-title" id="setupTitle">Bienvenue dans Pi-Krat</h2>
+      <p class="state-desc">Votre cave vivra dans un Google Sheets qui vous appartient. Quatre étapes, une seule fois.</p>
+      <form id="setupForm" autocomplete="off">
+        <ol class="setup-steps">
+          <li>
+            <h3>Créer l'accès Google</h3>
+            <p>Dans Google Cloud (compte Google gratuit) :</p>
+            <ul>
+              <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener noreferrer">créer un projet</a> ;</li>
+              <li><a href="https://console.cloud.google.com/apis/library/sheets.googleapis.com" target="_blank" rel="noopener noreferrer">activer l'API Google Sheets</a> ;</li>
+              <li><a href="https://console.cloud.google.com/iam-admin/serviceaccounts/create" target="_blank" rel="noopener noreferrer">créer un compte de service</a> (aucun rôle à donner),
+                puis dans son onglet <em>Clés</em> : <em>Ajouter une clé › JSON</em>. Un fichier se télécharge.</li>
+            </ul>
+          </li>
+          <li>
+            <h3>Choisir ce fichier de clé</h3>
+            <input type="file" id="setupKey" class="setup-file" accept=".json,application/json" required>
+            <p class="form-error" id="setupKeyError" hidden></p>
+          </li>
+          <li>
+            <h3>Créer la feuille et la partager</h3>
+            <p><a href="https://sheets.new" target="_blank" rel="noopener noreferrer">Créer une feuille vide</a>, puis <em>Partager</em> avec cette adresse, en <em>Éditeur</em> :</p>
+            <div class="setup-copy">
+              <input id="setupEmail" class="form-input" readonly placeholder="apparaît après l'étape 2" aria-label="Adresse du compte de service">
+              <button type="button" class="btn-secondary raised" id="setupCopy" disabled>Copier</button>
+            </div>
+          </li>
+          <li>
+            <h3>Coller l'adresse de la feuille</h3>
+            <input id="setupSheet" class="form-input" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" required aria-label="Adresse de la feuille">
+          </li>
+        </ol>
+        <p class="form-error" id="setupError" role="alert" hidden></p>
+        <button type="submit" class="btn-primary setup-submit" id="setupSubmit">Connecter ma cave</button>
+      </form>
+    </section>
+
     <button type="button" class="fab-add" id="fabAdd" data-add hidden>＋ <span>Ajouter un vin</span></button>
   </div>
 

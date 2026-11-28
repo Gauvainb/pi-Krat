@@ -7,7 +7,7 @@ from pikrat.sheets import GoogleSheet, SheetUnavailable, column_letter
 
 class Response:
     def __init__(self, status, payload):
-        self.status_code, self.payload = status, payload
+        self.status_code, self.payload, self.text = status, payload, ""
 
     def json(self):
         return self.payload

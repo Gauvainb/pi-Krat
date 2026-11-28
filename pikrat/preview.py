@@ -1,18 +1,19 @@
 """Aperçu local avec des données FICTIVES, sans Google ni Home Assistant.
 
-    python3 -m pikrat.preview [--scenario demo|probleme|vide|entete|panne] [--port 8765]
+    python3 -m pikrat.preview [--scenario demo|probleme|vide|entete|panne|installation] [--port 8765]
     python3 -m pikrat.preview --alerte      # affiche le message d'alerte, n'envoie rien
 """
 import argparse
 import json
+import tempfile
 from datetime import date
 
-from . import alerts, cellar
+from . import alerts, cellar, setup
 from .server import make_server
 from .service import CellarService
 from .sheets import FakeSheet
 
-SCENARIOS = ("demo", "probleme", "vide", "entete", "panne")
+SCENARIOS = ("demo", "probleme", "vide", "entete", "panne", "installation")
 
 
 def demo_rows(today):
@@ -57,12 +58,18 @@ def main():
     parser.add_argument("--alerte", action="store_true")
     args = parser.parse_args()
     service = CellarService(sheet_for(args.scenario, date.today()), date.today)
-    if args.alerte:
+    finish = None
+    if args.scenario == "installation":  # n'importe quelle clé au bon format ; feuille vide simulée
+        service, scratch = None, tempfile.mkdtemp(prefix="pikrat-preview-")
+
+        def finish(body):
+            return setup.install(body, scratch, lambda *_: FakeSheet(), date.today)[0], None
+    if args.alerte and service:
         due = alerts.due_wines(service.load(), date.today(), {})
         print(json.dumps(alerts.message(due), ensure_ascii=False, indent=2))
         return
     server = make_server((args.host, args.port), service, ["localhost", "127.0.0.1", args.host],
-                         "Pi-Krat (aperçu, données fictives)")
+                         "Pi-Krat (aperçu, données fictives)", setup=finish)
     print(f"Aperçu « {args.scenario} » : http://{args.host}:{args.port}/  (Ctrl+C pour arrêter)")
     try:
         server.serve_forever()

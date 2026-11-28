@@ -13,7 +13,15 @@ TIMEOUT = 15
 
 
 class SheetUnavailable(Exception):
-    """Réseau, droits, API désactivée, quota : la feuille ne répond pas."""
+    """Réseau, droits, API désactivée, quota : la feuille ne répond pas.
+
+    `status` : code HTTP de Google (None hors réponse) ; `detail` : début du corps de la réponse.
+    """
+
+    def __init__(self, message, status=None, detail=""):
+        super().__init__(message)
+        self.status = status
+        self.detail = detail
 
 
 def column_letter(index):
@@ -48,11 +56,21 @@ class GoogleSheet:
         credentials = service_account.Credentials.from_service_account_file(key_file, scopes=[SCOPE])
         return cls(spreadsheet_id, AuthorizedSession(credentials))
 
+    @classmethod
+    def from_key_info(cls, spreadsheet_id, key):
+        """Clé déjà lue (dict). ValueError si elle n'est pas une clé de compte de service valide."""
+        from google.auth.transport.requests import AuthorizedSession
+        from google.oauth2 import service_account
+
+        credentials = service_account.Credentials.from_service_account_info(key, scopes=[SCOPE])
+        return cls(spreadsheet_id, AuthorizedSession(credentials))
+
     def _call(self, method, path, **kwargs):
         try:
             response = self.session.request(method, self.base + path, timeout=TIMEOUT, **kwargs)
             if response.status_code != 200:
-                raise SheetUnavailable(f"réponse HTTP {response.status_code} de l'API Sheets")
+                raise SheetUnavailable(f"réponse HTTP {response.status_code} de l'API Sheets",
+                                       response.status_code, response.text[:2000])
             return response.json()
         except SheetUnavailable:
             raise

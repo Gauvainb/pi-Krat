@@ -2,13 +2,12 @@
 import logging
 import os
 import signal
-import sys
 import threading
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import alerts
+from . import alerts, setup
 from .server import make_server
 from .service import CellarService
 from .sheets import GoogleSheet
@@ -19,7 +18,7 @@ CHECK_EVERY = 15 * 60
 
 def webhook_url(path):
     """Contenu du fichier secret ; None (alertes coupées) si non configuré ou vide."""
-    if not path:
+    if not path or not Path(path).is_file():
         return None
     url = Path(path).read_text(encoding="utf-8").strip()
     if not url:
@@ -46,27 +45,47 @@ def alert_loop(stop, service, state, url, now, hour):
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     env = os.environ
-    try:
-        spreadsheet_id = env["SPREADSHEET_ID"]
-        key_file = env["GOOGLE_KEY_FILE"]
-    except KeyError as missing:
-        sys.exit(f"Variable d'environnement obligatoire absente : {missing.args[0]}")
     zone = ZoneInfo(env.get("TZ", "Europe/Paris"))
+    data_dir = env.get("DATA_DIR", "/data")
 
     def now():
         return datetime.now(zone)
 
-    service = CellarService(GoogleSheet.from_key_file(spreadsheet_id, key_file), lambda: now().date())
+    def today():
+        return now().date()
+
+    def sheet_url(spreadsheet_id):
+        return f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}/edit"
+
+    # Réglages : .env + secrets d'abord, sinon ceux enregistrés par l'assistant, sinon installation.
+    spreadsheet_id, key_file = env.get("SPREADSHEET_ID"), env.get("GOOGLE_KEY_FILE")
+    if not (spreadsheet_id and key_file and Path(key_file).is_file()):
+        if spreadsheet_id:
+            log.warning("SPREADSHEET_ID renseigné mais clé introuvable (%s) : réglages ignorés", key_file)
+        spreadsheet_id, key_file = setup.saved(data_dir) or (None, None)
+    service = None
+    if spreadsheet_id:
+        service = CellarService(GoogleSheet.from_key_file(spreadsheet_id, key_file), today)
+    else:
+        log.info("aucun réglage : mode installation, ouvrir l'appli dans un navigateur")
+
+    def finish_setup(body):
+        new, new_id = setup.install(body, data_dir, GoogleSheet.from_key_info, today)
+        return new, sheet_url(new_id)
+
     server = make_server(
         (env.get("BIND", "0.0.0.0"), int(env.get("PORT", "8080"))),
         service,
         env.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(","),
         env.get("SHEET_NAME", "Pi-Krat"),
-        f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}/edit",
+        sheet_url(spreadsheet_id) if spreadsheet_id else None,
+        finish_setup,
     )
     stop = threading.Event()
     url = webhook_url(env.get("HA_WEBHOOK_URL_FILE"))
-    if url:
+    if url and service is None:
+        log.info("alertes de garde actives au prochain redémarrage, une fois l'installation faite")
+    elif url:
         state = alerts.AlertState(env.get("STATE_FILE", "/data/alerts.json"))
         threading.Thread(target=alert_loop, daemon=True,
                          args=(stop, service, state, url, now, int(env.get("ALERT_HOUR", "9")))).start()

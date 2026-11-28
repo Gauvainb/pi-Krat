@@ -85,7 +85,8 @@ async function load() {
     render();
   } catch (error) {
     if (sequence !== loadSequence) return;
-    showError(error.payload);
+    if (error.payload && error.payload.state === "setup") showSetup();
+    else showError(error.payload);
   }
 }
 
@@ -104,9 +105,78 @@ function showError(payload) {
   for (const id of ["statsCard", "breakdownBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
   toggleBreakdown(false);
   $("viewEmpty").classList.remove("active");
+  $("viewSetup").hidden = true;
   $("viewError").classList.add("active");
   hideToast();
   closeModal();
+}
+
+// Installation : la clé est lue dans le navigateur pour afficher l'adresse à partager,
+// puis envoyée une seule fois au serveur, qui vérifie l'accès avant de l'enregistrer.
+let setupKey = null;
+
+function showSetup() {
+  data = null;
+  for (const id of ["errorBanner", "statsCard", "breakdownBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
+  $("viewEmpty").classList.remove("active");
+  $("viewError").classList.remove("active");
+  $("viewSetup").hidden = false;
+}
+
+function setupMessage(id, text) {
+  $(id).textContent = text || "";
+  $(id).hidden = !text;
+}
+
+async function readSetupKey() {
+  setupKey = null;
+  $("setupEmail").value = "";
+  $("setupCopy").disabled = true;
+  setupMessage("setupKeyError", "");
+  const file = $("setupKey").files[0];
+  if (!file) return;
+  try {
+    const key = JSON.parse(await file.text());
+    if (key.type !== "service_account" || typeof key.client_email !== "string") throw new Error();
+    setupKey = key;
+    $("setupEmail").value = key.client_email;
+    $("setupCopy").disabled = false;
+  } catch {
+    setupMessage("setupKeyError", "Ce fichier n'est pas une clé JSON de compte de service.");
+  }
+}
+
+async function copySetupEmail() {
+  const input = $("setupEmail");
+  try {
+    await navigator.clipboard.writeText(input.value);  // absent hors https / localhost
+    showToast("Adresse copiée");
+  } catch {
+    input.select();
+    showToast("Adresse sélectionnée : copiez-la");
+  }
+}
+
+async function finishSetup(event) {
+  event.preventDefault();
+  if (busy) return;
+  if (!setupKey) return setupMessage("setupError", "Choisissez d'abord le fichier de clé (étape 2).");
+  busy = true;
+  $("setupSubmit").disabled = true;
+  $("setupSubmit").textContent = "Vérification…";
+  setupMessage("setupError", "");
+  try {
+    await api("POST", "/api/setup", { key: setupKey, sheet: $("setupSheet").value });
+    showToast("Cave connectée");
+    await load();
+  } catch (error) {
+    if (error.status === 409) await load();  // déjà configuré (autre appareil)
+    else setupMessage("setupError", error.payload ? error.payload.error : "Serveur injoignable, réessayez.");
+  } finally {
+    busy = false;
+    $("setupSubmit").disabled = false;
+    $("setupSubmit").textContent = "Connecter ma cave";
+  }
 }
 
 function ago(time) {
@@ -118,6 +188,7 @@ function render() {
   const wines = data.wines;
   const empty = wines.length === 0 && data.problems.length === 0;
   $("errorBanner").hidden = true;
+  $("viewSetup").hidden = true;
   $("viewError").classList.remove("active");
   $("sheetsStatus").title = `Google Sheets : « ${sheetName} » (onglet Cave)`;
   $("viewEmpty").classList.toggle("active", empty);
@@ -579,6 +650,9 @@ for (const step of document.querySelectorAll("[data-step]")) {
 }
 $("searchInput").addEventListener("input", () => { if (data) renderList(); });
 $("wineForm").addEventListener("submit", save);
+$("setupForm").addEventListener("submit", finishSetup);
+$("setupKey").addEventListener("change", readSetupKey);
+$("setupCopy").addEventListener("click", copySetupEmail);
 $("deleteBtn").addEventListener("click", askDelete);
 setupCombo($("f-region"), $("regionList"), {
   source: () => uniqueSorted([...REGIONS, ...(data ? data.wines.map((w) => w.region) : [])]),

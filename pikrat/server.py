@@ -4,6 +4,7 @@ au réseau privé (voir README). Deux gardes au bord : liste des noms d'hôte ac
 import json
 import logging
 import re
+import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -28,6 +29,7 @@ ROUTES = (
     ("PUT", re.compile(r"/api/wines/([0-9a-f]{20})"), "edit"),
     ("DELETE", re.compile(r"/api/wines/([0-9a-f]{20})"), "delete"),
     ("POST", re.compile(r"/api/movements/([0-9a-f]{16})/undo"), "undo"),
+    ("POST", re.compile(r"/api/setup"), "setup"),
 )
 
 
@@ -52,8 +54,19 @@ def snapshot(service, sheet_name, sheet_url):
     }
 
 
-def make_server(address, service, allowed_hosts, sheet_name, sheet_url=None):
+def make_server(address, service, allowed_hosts, sheet_name, sheet_url=None, setup=None):
+    """`service` None : mode installation, `setup(corps) -> (service, sheet_url)` le termine."""
     allowed = {h.strip().lower() for h in allowed_hosts if h.strip()}
+    live = {"service": service, "sheet_url": sheet_url}
+    setup_lock = threading.Lock()
+
+    def finish_setup(body):
+        with setup_lock:
+            if live["service"] is not None or setup is None:
+                raise Refused("Pi-Krat est déjà configuré.", 409)
+            live["service"], live["sheet_url"] = setup(body)
+        log.info("installation terminée")
+        return {"ok": True}
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "pikrat"
@@ -115,7 +128,9 @@ def make_server(address, service, allowed_hosts, sheet_name, sheet_url=None):
             if not self._host_allowed():
                 return
             if path == "/api/wines":
-                self._guard(lambda: snapshot(service, sheet_name, sheet_url))
+                if live["service"] is None:
+                    return self._json(409, {"state": "setup", "sheet_name": sheet_name, "error": "à configurer"})
+                self._guard(lambda: snapshot(live["service"], sheet_name, live["sheet_url"]))
             elif path in FILES:
                 name, content_type = FILES[path]
                 self._send(200, (STATIC / name).read_bytes(), content_type)
@@ -152,6 +167,11 @@ def make_server(address, service, allowed_hosts, sheet_name, sheet_url=None):
                     raise Refused("requête incomplète", 400)
                 return value
 
+            if name == "setup":
+                return self._guard(lambda: finish_setup(body))
+            service = live["service"]
+            if service is None:
+                return self._json(409, {"state": "setup", "error": "Pi-Krat n'est pas encore configuré"})
             actions = {
                 "add": lambda: service.add(body),
                 "move": lambda: service.move(match.group(1), body.get("delta")),

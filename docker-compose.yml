@@ -6,7 +6,7 @@ services:
     container_name: pikrat
     restart: unless-stopped
     environment:
-      SPREADSHEET_ID: ${SPREADSHEET_ID:?à renseigner dans .env}
+      SPREADSHEET_ID: ${SPREADSHEET_ID:-}  # vide : assistant d'installation dans le navigateur
       SHEET_NAME: Pi-Krat
       GOOGLE_KEY_FILE: /run/secrets/service-account.json
       HA_WEBHOOK_URL_FILE: /run/secrets/ha-webhook-url  # vide = alertes coupées
@@ -16,16 +16,7 @@ services:
     ports:
       - "${PIKRAT_PORT:-127.0.0.1:8080}:8080"  # défaut : cette machine seulement (pas d'authentification)
     volumes:
-      - type: bind
-        source: ./secrets/service-account.json
-        target: /run/secrets/service-account.json
-        read_only: true
-        bind: { create_host_path: false }
-      - type: bind
-        source: ./secrets/ha-webhook-url
-        target: /run/secrets/ha-webhook-url
-        read_only: true
-        bind: { create_host_path: false }
+      - ./secrets:/run/secrets:ro  # clé et webhook ; dossier vide ou absent : rien de configuré
       - pikrat-data:/data
     read_only: true
     cap_drop: [ALL]
