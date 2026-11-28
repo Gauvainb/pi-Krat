@@ -117,14 +117,15 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 
 /* Dernier mouvement : dans la carte du haut, sans changer sa hauteur ; anneau = temps restant pour annuler */
 /* Même pilule que « Synchro », au-dessus d'elle ; pendant les 10 s, elle prend la place de la ligne
-   « à l'instant » : la carte garde exactement sa hauteur. La barre dorée montre le temps restant. */
+   « à l'instant » : la carte garde exactement sa hauteur. */
 .undo-slot { display: block; }
 .stats-card.undoing .sync-time { display: none; }
 .stats-card.undoing .stats-side { align-items: stretch; }  /* Annuler et Synchro de même largeur */
 .stats-card.undoing .stats-side .sync-btn { justify-content: center; }
-.undo-btn { position: relative; overflow: hidden; color: var(--gold); }
+.undo-btn { position: relative; overflow: hidden; isolation: isolate; color: var(--gold); }
 .undo-net { font-weight: 500; font-variant-numeric: tabular-nums; }
-.undo-bar { position: absolute; left: 14px; right: 14px; bottom: 4px; height: 2px; border-radius: 1px; background: var(--gold); transform-origin: left; }
+/* Le fond de la pilule se vide de droite à gauche en 10 s, derrière le texte (qui reste centré). */
+.undo-bar { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--sel); transform-origin: left; }
 @keyframes undo-countdown { to { transform: scaleX(0); } }
 
 /* Recherche et filtres */
