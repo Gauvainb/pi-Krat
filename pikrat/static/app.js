@@ -184,7 +184,7 @@ function render() {
   $("viewError").classList.remove("active");
   $("sheetsStatus").title = LOCAL ? "Cave enregistrée sur cet appareil" : `Google Sheets : « ${sheetName} » (onglet Cave)`;
   $("viewEmpty").classList.toggle("active", empty);
-  $("emptyTitle").textContent = "Votre cave Pi-Krat attend sa première mise en bouteille.";
+  $("emptyTitle").textContent = LOCAL ? "Bienvenue dans Pi-Krat" : "Votre cave Pi-Krat attend sa première mise en bouteille.";
   $("viewList").hidden = empty;
   $("statsCard").hidden = empty;
   $("breakdownBtn").hidden = empty;
@@ -714,7 +714,8 @@ $("cellarModal").addEventListener("click", (event) => {
 $("exportBtn").addEventListener("click", exportCellar);
 $("importBtn").addEventListener("click", () => $("importFile").click());
 $("importFile").addEventListener("change", chooseImport);
-$("importZone").hidden = !store.importCave;  // installation locale : import côté serveur à venir (PK-1.6)
+$("importZone").hidden = $("emptyImport").hidden = !store.importCave;
+$("emptyImport").addEventListener("click", () => { toggleCellar(true); $("importFile").click(); });  // installation locale : import côté serveur à venir (PK-1.6)
 $("breakdownBtn").addEventListener("click", () => toggleBreakdown(true));
 document.querySelector("[data-close-breakdown]").addEventListener("click", () => toggleBreakdown(false));
 for (const step of document.querySelectorAll("[data-step]")) {
@@ -776,5 +777,6 @@ if (LOCAL) {
   // Rien à synchroniser : la cave est sur l'appareil.
   $("syncBtn").hidden = $("sheetsStatus").hidden = true;
   document.querySelector(".modal-sub").textContent = "Enregistré sur cet appareil";
-  document.querySelector("#viewEmpty .state-desc").textContent = "Ajoutez votre premier vin.";
+  document.querySelector("#viewEmpty .state-desc").textContent =
+    "Votre cave est enregistrée sur cet appareil. Ajoutez votre premier vin, ou reprenez une cave exportée depuis Pi-Krat.";
 }
