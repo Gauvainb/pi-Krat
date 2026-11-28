@@ -116,17 +116,16 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .sync-btn svg { width: 14px; height: 14px; }
 
 /* Dernier mouvement : dans la carte du haut, sans changer sa hauteur ; anneau = temps restant pour annuler */
-.undo-slot { flex: none; align-self: center; }
-.undo-ring {
-  position: relative; width: 48px; height: 48px; border-radius: 50%; color: var(--gold);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1;
-}
-.undo-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); stroke-width: 2.5; }
-.ring-track { stroke: var(--line); }
-.ring { stroke: var(--gold); stroke-dasharray: 100; stroke-dashoffset: 0; stroke-linecap: round; }
-@keyframes undo-countdown { to { stroke-dashoffset: 100; } }
-.undo-arrow { font-size: 15px; }
-.undo-net { font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+/* Même pilule que « Synchro », au-dessus d'elle ; pendant les 10 s, elle prend la place de la ligne
+   « à l'instant » : la carte garde exactement sa hauteur. La barre dorée montre le temps restant. */
+.undo-slot { display: block; }
+.stats-card.undoing .sync-time { display: none; }
+.stats-card.undoing .stats-side { align-items: stretch; }  /* Annuler et Synchro de même largeur */
+.stats-card.undoing .stats-side .sync-btn { justify-content: center; }
+.undo-btn { position: relative; overflow: hidden; color: var(--gold); }
+.undo-net { font-weight: 500; font-variant-numeric: tabular-nums; }
+.undo-bar { position: absolute; left: 14px; right: 14px; bottom: 4px; height: 2px; border-radius: 1px; background: var(--gold); transform-origin: left; }
+@keyframes undo-countdown { to { transform: scaleX(0); } }
 
 /* Recherche et filtres */
 .controls { margin-top: 24px; }
