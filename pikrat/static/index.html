@@ -68,7 +68,10 @@
     <div id="viewEmpty" class="state-view">
       <h2 class="state-title" id="emptyTitle"></h2>
       <p class="state-desc">Ajoutez votre premier vin dans l'application ou sur Google Sheets.</p>
-      <button type="button" class="btn-primary" data-add>＋ Ajouter un vin</button>
+      <div class="state-actions">
+        <button type="button" class="btn-primary" data-add>＋ Ajouter un vin</button>
+        <button type="button" class="btn-secondary raised" id="emptyImport" hidden>Importer une cave</button>
+      </div>
     </div>
 
     <div id="viewError" class="state-view">
