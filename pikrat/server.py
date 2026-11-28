@@ -18,6 +18,7 @@ STATIC = Path(__file__).parent / "static"
 FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/boot.js": ("boot.js", "text/javascript; charset=utf-8"),
     "/cellar.js": ("cellar.js", "text/javascript; charset=utf-8"),
     "/service.js": ("service.js", "text/javascript; charset=utf-8"),
     "/store-local.js": ("store-local.js", "text/javascript; charset=utf-8"),

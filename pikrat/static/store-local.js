@@ -95,10 +95,15 @@ export class LocalSheet {
  * la copie complète, relue au démarrage suivant. Un fichier présent mais illisible remonte une erreur :
  * il n'est jamais pris pour une cave vide (ce qui l'écraserait).
  */
-export function fileStorage(fs) {
+export function fileStorage(fs, timeout = 8000) {
   const where = { directory: "DATA" };
-  const names = async () => (await fs.readdir({ path: "", ...where })).files.map((f) => (typeof f === "string" ? f : f.name));
-  const readFile = async (path) => (await fs.readFile({ path, ...where, encoding: "utf8" })).data;
+  // Un appel au téléphone qui ne répond jamais devient une erreur explicite (affichée à l'écran).
+  const call = (label, promise) => Promise.race([promise, new Promise((resolve, reject) => {
+    setTimeout(() => reject(new Error(`le téléphone ne répond pas (${label})`)), timeout);
+  })]);
+  const names = async () => (await call("liste des fichiers", fs.readdir({ path: "", ...where })))
+    .files.map((f) => (typeof f === "string" ? f : f.name));
+  const readFile = async (path) => (await call("lecture", fs.readFile({ path, ...where, encoding: "utf8" }))).data;
   return {
     async read(key) {
       const present = await names();
@@ -109,9 +114,9 @@ export function fileStorage(fs) {
     },
     async write(key, text) {
       const path = `${key}.json`;
-      await fs.writeFile({ path: `${path}.tmp`, data: text, ...where, encoding: "utf8" });
-      if ((await names()).includes(path)) await fs.deleteFile({ path, ...where });
-      await fs.rename({ from: `${path}.tmp`, to: path, ...where, toDirectory: "DATA" });
+      await call("écriture", fs.writeFile({ path: `${path}.tmp`, data: text, ...where, encoding: "utf8" }));
+      if ((await names()).includes(path)) await call("suppression", fs.deleteFile({ path, ...where }));
+      await call("remplacement", fs.rename({ from: `${path}.tmp`, to: path, ...where, toDirectory: "DATA" }));
     },
   };
 }
