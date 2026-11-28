@@ -1,8 +1,8 @@
 /* Règle du design : le relief (ombre portée) est réservé aux boutons.
    Champs = fond teinté + filet fin, sélection = teinte or, information = à plat. */
 
-@font-face { font-family: "Cormorant Garamond"; font-weight: 500 600; font-display: swap; src: url(/cormorant.woff2) format("woff2"); }
-@font-face { font-family: "Inter"; font-weight: 300 600; font-display: swap; src: url(/inter.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 500 600; font-display: swap; src: url(cormorant.woff2) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 300 600; font-display: swap; src: url(inter.woff2) format("woff2"); }
 
 :root {
   color-scheme: dark;  /* déclare les thèmes : sinon le mode sombre forcé d'Android « brunit » le clair */
@@ -100,24 +100,33 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 /* Compteur (information : à plat) */
 .stats-card {
   margin-top: 26px; border: 1px solid var(--line); border-radius: 26px;
-  padding: 22px 22px 20px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px;
+  padding: 22px 22px 20px; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px;
 }
 .stats-num { font: 500 60px/0.9 var(--serif); font-variant-numeric: lining-nums; }
 .stats-label { font-size: 14px; color: var(--muted); margin-left: 8px; letter-spacing: 0.04em; }
-.stats-meta { font-size: 12px; color: var(--muted); margin-top: 10px; }
+.stats-group { white-space: nowrap; }
+.stats-card > div:first-child { flex: 1 1 auto; display: grid; grid-template-columns: minmax(min-content, 1fr); }
+/* Une seule ligne, de la largeur du total : l'anneau « Annuler » ne change jamais la hauteur de la carte
+   et ne recouvre jamais le texte. */
+.stats-meta { font-size: 12px; color: var(--muted); margin-top: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 0; min-width: 100%; }
 .stats-side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; flex: none; }
 .sync-time { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 .sync-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 17px; font-size: 12px; color: var(--muted); }
 .sync-btn svg { width: 14px; height: 14px; }
 
-/* Dernier mouvement */
-.history-bar {
-  margin-top: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 18px; padding: 10px 10px 10px 16px;
+/* Dernier mouvement : dans la carte du haut, sans changer sa hauteur ; anneau = temps restant pour annuler */
+.undo-slot { flex: none; align-self: center; }
+.undo-ring {
+  position: relative; width: 48px; height: 48px; border-radius: 50%; color: var(--gold);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1;
 }
-.history-bar strong { color: var(--text); font-weight: 500; }
-.history-undo-btn { flex: none; height: 32px; padding: 0 12px; border-radius: 16px; font-size: 12px; color: var(--gold); }
+.undo-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); stroke-width: 2.5; }
+.ring-track { stroke: var(--line); }
+.ring { stroke: var(--gold); stroke-dasharray: 100; stroke-dashoffset: 0; stroke-linecap: round; }
+@keyframes undo-countdown { to { stroke-dashoffset: 100; } }
+.undo-arrow { font-size: 15px; }
+.undo-net { font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* Recherche et filtres */
 .controls { margin-top: 24px; }
@@ -189,6 +198,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .state-title { font: 600 26px/1.2 var(--serif); }
 .state-desc { color: var(--muted); font-size: 12px; margin: 14px auto 28px; max-width: 34ch; }
 .state-last { font-size: 11px; color: var(--muted); margin-top: 18px; }
+.state-actions { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.state-actions .btn-secondary { color: var(--text); }
 
 /* Boutons */
 .btn-primary, .btn-secondary { height: 54px; padding: 0 24px; border-radius: 27px; font-size: 14px; font-weight: 500; letter-spacing: 0.04em; }
@@ -317,3 +328,23 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .setup-copy .form-input { font-size: 13px; }
 .setup-copy button { flex: none; height: 50px; }
 .setup-submit { width: 100%; }
+
+/* Ma cave : export / import */
+.cellar-action { margin-bottom: 26px; }
+.cellar-action > .btn-secondary { width: 100%; color: var(--text); }
+.cellar-hint { font-size: 12px; color: var(--muted); margin: 10px 4px 0; line-height: 1.5; }
+.import-confirm { margin-top: 16px; font-size: 13.5px; line-height: 1.5; }
+.import-confirm .form-actions { flex-wrap: wrap; }
+.import-confirm .form-actions button { flex: 1 1 140px; }
+
+/* Répartition par région : carte de France */
+.region-map { width: 100%; }
+.region-map svg { display: block; width: min(100%, 360px); height: auto; margin: 26px auto 0; overflow: visible; }
+.map-bg, .map-region.empty { fill: var(--hi); stroke: var(--line); stroke-width: 1; }
+.map-region { stroke-width: 1; stroke-linejoin: round; transition: opacity 0.2s, stroke-width 0.2s; }
+.map-region:not(.empty) { fill: currentColor; stroke: currentColor; cursor: pointer; }
+.region-map.has-selection .map-region:not(.selected) { opacity: 0.22; }
+.map-region.selected { stroke: var(--gold); stroke-width: 4; }
+.region-note { min-height: 18px; margin: 12px 4px 0; text-align: center; font-size: 12px; color: var(--muted); }
+button.breakdown-row { width: 100%; text-align: left; border-radius: 12px; padding-left: 8px; padding-right: 8px; }
+button.breakdown-row[aria-pressed="true"] { background: var(--sel); }

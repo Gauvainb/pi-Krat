@@ -161,6 +161,54 @@ class CellarService:
                 self.sheet.write_cells(cellar.TAB, cells)
             return {"name": wine.name, "changed": len(cells)}
 
+    def import_file(self, data, mode):
+        """Importe un fichier (export Pi-Krat ou réponse de GET /api/wines), validé en entier d'abord.
+
+        « merge » : ajoute les bouteilles aux vins de même identité, crée les autres ; les autres
+        lignes (dont les lignes à vérifier) ne sont pas touchées. « replace » : l'onglet ne contient
+        plus que ces vins. Dans les deux cas, une seule écriture.
+        """
+        if mode not in ("merge", "replace"):
+            raise Refused("Mode d'import inconnu.", 400)
+        try:
+            wines = cellar.read_import(data, self.today())
+        except cellar.ImportError_ as error:
+            raise Refused(str(error), 400) from None
+        with self.lock:
+            sheet = self._read()
+            values = self.sheet.values(cellar.TAB)
+
+            def line_of(wine):
+                line = [""] * sheet.width
+                for field, column in sheet.columns.items():
+                    value = getattr(wine, field)
+                    line[column] = "" if value is None else value
+                return line
+
+            if mode == "replace":
+                width = max([sheet.width, *(len(v) for v in values)])
+                self.sheet.replace_all(cellar.TAB, [values[0], *map(line_of, wines)], len(values), width)
+                added, updated = len(wines), 0
+            else:
+                blocked = next((w for w in wines if any(p.wine_id == w.id for p in sheet.problems)), None)
+                if blocked:
+                    raise Refused(f"« {blocked.name} » figure sur une ligne à vérifier : corrigez-la d'abord.")
+                rows = {r.wine.id: r for r in sheet.rows}
+                cells, new = [], []
+                for wine in wines:
+                    row = rows.get(wine.id)
+                    if row:
+                        total = row.wine.bottles + wine.bottles
+                        if total > cellar.MAX_BOTTLES:
+                            raise Refused(f"« {wine.name} » dépasserait {cellar.MAX_BOTTLES} bouteilles.")
+                        cells.append((row.number, sheet.columns["bottles"], total))
+                    else:
+                        new.append(line_of(wine))
+                self.sheet.import_rows(cellar.TAB, cells, new)
+                added, updated = len(new), len(cells)
+            self.movements.clear()  # les « Annuler » en attente ne correspondent plus à rien
+            return {"added": added, "updated": updated, "bottles": sum(w.bottles for w in wines)}
+
     def delete(self, wine_id, seen):
         """Supprime la ligne entière, quel que soit le stock. Refus si la fiche a changé depuis."""
         before = self._validated(seen)

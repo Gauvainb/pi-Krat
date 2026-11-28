@@ -1,5 +1,14 @@
-"use strict";
-// Aucune donnée de la feuille n'est injectée en HTML : tout passe par textContent.
+// Aucune donnée de la cave n'est injectée en HTML : tout passe par textContent.
+import { ImportError, readImport } from "./cellar.js";
+import { VIEWBOX, BACKGROUND, REGION_PATHS } from "./carte.js";
+import { OTHER, WINE_REGIONS, regionOf } from "./regions.js";
+import { serverStore } from "./store-server.js";
+import { localStore } from "./store-local.js";
+
+// Même interface, deux sources : la feuille du serveur (installation locale) ou la cave du téléphone.
+const store = document.documentElement.dataset.edition === "local" ? localStore() : serverStore();
+const LOCAL = store.kind === "local";
+const WHERE = LOCAL ? "votre cave" : "la feuille";
 
 const $ = (id) => document.getElementById(id);
 const SLUGS = {
@@ -42,7 +51,10 @@ let loadStarted = 0;
 let toastTimer = null;
 const ignored = new Set();
 let grapes = [];          // cépages du formulaire ouvert
-let lastMove = JSON.parse(sessionStorage.getItem("lastMove") || "null");  // mouvement de CET appareil
+// Dernière série de mouvements de CET appareil : { wine, name, steps: [{ id, delta }], open }.
+// Les +/− successifs sur un même vin s'ajoutent à la série ; « Annuler » la défait en entier.
+let lastMove = JSON.parse(sessionStorage.getItem("lastMove") || "null");
+if (lastMove && !Array.isArray(lastMove.steps)) lastMove = null;  // ancien format (une seule étape)
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -56,29 +68,16 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 const typeColor = (type) => `var(--t-${SLUGS[type] || "autre"})`;
 const isAlert = (w) => w.alert && w.alert.status !== "ok";
 
-async function api(method, path, body) {
-  const options = { method, cache: "no-store" };
-  if (body !== undefined) {
-    options.headers = { "Content-Type": "application/json" };
-    options.body = JSON.stringify(body);
-  }
-  const response = await fetch(path, options);
-  const payload = await response.json();
-  if (!response.ok) {
-    const error = new Error(payload.error || "erreur");
-    error.status = response.status;
-    error.payload = payload;
-    throw error;
-  }
-  return payload;
-}
-
 async function load() {
   const sequence = ++loadSequence;
   loadStarted = Date.now();
   try {
-    const snapshot = await api("GET", "/api/wines");
+    const snapshot = await store.load();
     if (sequence !== loadSequence) return;
+    for (const { id, delta } of moveQueue) {  // clics pas encore envoyés : toujours affichés
+      const wine = snapshot.wines.find((w) => w.id === id);
+      if (wine) wine.bottles += delta;
+    }
     data = snapshot;
     sheetName = snapshot.sheet_name;
     syncedAt = Date.now();
@@ -98,11 +97,13 @@ function showError(payload) {
   $("errorBannerText").textContent =
     `⚠️ Fichier « ${sheetName} » (onglet Cave) ${headers ? "incomplet" : "injoignable"} : écriture bloquée`;
   $("errorTitle").textContent = headers ? "Écriture bloquée" : `Fichier « ${sheetName} » inaccessible`;
-  $("errorText").textContent = headers
-    ? `Feuille « ${sheetName} » : ${payload.error}. Rien n'est modifié tant que la feuille n'est pas corrigée.`
-    : `Impossible de joindre la feuille Google Sheets « ${sheetName} ». Veuillez vérifier la connexion ou les autorisations.`;
+  $("errorText").textContent = LOCAL
+    ? "La cave enregistrée sur cet appareil est illisible. Rien n'a été effacé ni modifié."
+    : headers
+      ? `Feuille « ${sheetName} » : ${payload.error}. Rien n'est modifié tant que la feuille n'est pas corrigée.`
+      : `Impossible de joindre la feuille Google Sheets « ${sheetName} ». Veuillez vérifier la connexion ou les autorisations.`;
   $("errorLast").textContent = syncedAt ? `Dernière synchronisation réussie : ${ago(syncedAt)}` : "";
-  for (const id of ["statsCard", "breakdownBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
+  for (const id of ["statsCard", "breakdownBtn", "cellarBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
   toggleBreakdown(false);
   $("viewEmpty").classList.remove("active");
   $("viewSetup").hidden = true;
@@ -117,7 +118,7 @@ let setupKey = null;
 
 function showSetup() {
   data = null;
-  for (const id of ["errorBanner", "statsCard", "breakdownBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
+  for (const id of ["errorBanner", "statsCard", "breakdownBtn", "cellarBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
   $("viewEmpty").classList.remove("active");
   $("viewError").classList.remove("active");
   $("viewSetup").hidden = false;
@@ -166,7 +167,7 @@ async function finishSetup(event) {
   $("setupSubmit").textContent = "Vérification…";
   setupMessage("setupError", "");
   try {
-    await api("POST", "/api/setup", { key: setupKey, sheet: $("setupSheet").value });
+    await store.setup({ key: setupKey, sheet: $("setupSheet").value });
     showToast("Cave connectée");
     await load();
   } catch (error) {
@@ -190,12 +191,13 @@ function render() {
   $("errorBanner").hidden = true;
   $("viewSetup").hidden = true;
   $("viewError").classList.remove("active");
-  $("sheetsStatus").title = `Google Sheets : « ${sheetName} » (onglet Cave)`;
+  $("sheetsStatus").title = LOCAL ? "Cave enregistrée sur cet appareil" : `Google Sheets : « ${sheetName} » (onglet Cave)`;
   $("viewEmpty").classList.toggle("active", empty);
-  $("emptyTitle").textContent = "Votre cave Pi-Krat attend sa première mise en bouteille.";
+  $("emptyTitle").textContent = LOCAL ? "Bienvenue dans Pi-Krat" : "Votre cave Pi-Krat attend sa première mise en bouteille.";
   $("viewList").hidden = empty;
   $("statsCard").hidden = empty;
   $("breakdownBtn").hidden = empty;
+  $("cellarBtn").hidden = false;
   if (empty) toggleBreakdown(false);
   $("fabAdd").hidden = empty;
   renderHistory(empty);
@@ -214,9 +216,24 @@ function render() {
   renderList();
 }
 
+// « Annuler » reste proposé UNDO_DELAY après le dernier mouvement ; l'anneau montre le temps restant.
+const UNDO_DELAY = 10000;
+let undoTimer = null;
+
 function renderHistory(hide) {
+  clearTimeout(undoTimer);
+  const left = lastMove ? lastMove.expires - Date.now() : 0;
+  if (lastMove && !(left > 0)) setLastMove(null, false);  // délai écoulé (aussi après un rechargement)
   $("historyBar").hidden = hide || !lastMove;
-  if (lastMove) $("historyText").textContent = lastMove.label;
+  if (hide || !lastMove) return;
+  $("historyText").textContent = signed(netOf(lastMove));
+  $("undoBtn").setAttribute("aria-label", `Annuler : ${seriesLabel(lastMove)}`);
+  $("undoBtn").title = `Annuler : ${seriesLabel(lastMove)}`;
+  const ring = $("undoRing");
+  ring.style.animation = "none";
+  void ring.getBoundingClientRect();  // relance l'animation, reprise au temps déjà écoulé
+  ring.style.animation = `undo-countdown ${UNDO_DELAY}ms linear ${left - UNDO_DELAY}ms forwards`;
+  undoTimer = setTimeout(() => { setLastMove(null, false); renderHistory(); }, left);
 }
 
 function renderChips(total) {
@@ -246,7 +263,64 @@ function dot(color) {
 }
 
 // Totaux par type, région et millésime, calculés sur les vins en stock.
-const BREAKDOWNS = [["Type", (w) => w.type], ["Région", (w) => w.region], ["Millésime", (w) => String(w.year)]];
+const BREAKDOWNS = [["Type", (w) => w.type], ["Région", (w) => regionOf(w.region).label], ["Millésime", (w) => String(w.year)]];
+const REGION_TAB = 1;
+const WINE_REGION_LABELS = new Map(WINE_REGIONS.map((r) => [r.key, r.label]));
+let selectedRegion = null;  // nom affiché de la région mise en évidence sur la carte
+const SVG = "http://www.w3.org/2000/svg";
+
+// Carte construite une fois ; chaque contour garde le nom de sa région.
+function regionMap() {
+  if ($("regionMap").firstChild) return $("regionMap").firstChild;
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", VIEWBOX);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Carte des régions viticoles françaises");
+  const shape = (d, className) => {
+    const path = document.createElementNS(SVG, "path");
+    path.setAttribute("d", d);
+    path.setAttribute("class", className);
+    return path;
+  };
+  svg.append(shape(BACKGROUND, "map-bg"));
+  for (const [key, d] of Object.entries(REGION_PATHS)) {
+    const path = shape(d, "map-region");
+    path.dataset.key = key;
+    svg.append(path);
+  }
+  $("regionMap").append(svg);
+  return svg;
+}
+
+function selectRegion(label, total) {
+  selectedRegion = selectedRegion === label ? null : label;
+  renderBreakdown(total);
+}
+
+function renderRegionMap(rows, colors, total) {
+  const svg = regionMap();
+  const colorOf = new Map(rows.map(([label], i) => [label, colors[i]]));
+  for (const path of svg.querySelectorAll(".map-region")) {
+    const label = WINE_REGION_LABELS.get(path.dataset.key);
+    const color = colorOf.get(label);
+    path.classList.toggle("empty", !color);
+    path.classList.toggle("selected", label === selectedRegion);
+    path.style.color = color || "";  // remplissage et contour suivent la couleur ; le CSS garde la main sur la sélection
+    path.onclick = color ? () => selectRegion(label, total) : null;
+    path.replaceChildren(Object.assign(document.createElementNS(SVG, "title"),
+      { textContent: color ? `${label} : ${plural(rows.find((r) => r[0] === label)[1], "bouteille")}` : label }));
+  }
+  $("regionMap").classList.toggle("has-selection", Boolean(selectedRegion));
+  let note = "Touchez une région ou une ligne pour la situer.";
+  if (selectedRegion === OTHER.label) {
+    const names = [...new Set(data.wines.filter((w) => w.bottles > 0 && regionOf(w.region) === OTHER).map((w) => w.region))];
+    note = `Autre (hors France ou région non reconnue) : ${names.join(", ")}`;
+  } else if (selectedRegion) {
+    const count = rows.find((r) => r[0] === selectedRegion)[1];
+    note = `${selectedRegion} : ${plural(count, "bouteille")}, ${Math.round((count / total) * 100)} % de la cave`;
+  }
+  $("regionNote").textContent = note;
+}
 const PALETTE = ["#8e2a3c", "#d9c48e", "#c9a96e", "#d98a8f", "#b56a76", "#a9b89e", "#c8893a", "#6b3a4a", "#c99aa6", "#7d756d"];
 
 function renderBreakdown(total) {
@@ -259,10 +333,13 @@ function renderBreakdown(total) {
     return tab;
   }));
   const key = BREAKDOWNS[breakdownTab][1];
+  const onMap = breakdownTab === REGION_TAB;
   const counts = new Map();
   for (const w of data.wines) if (w.bottles > 0) counts.set(key(w), (counts.get(key(w)) || 0) + w.bottles);
   const rows = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr"));
-  const colors = rows.map(([label], i) => (breakdownTab === 0 ? typeColor(label) : PALETTE[i % PALETTE.length]));
+  const colors = rows.map(([label], i) => (breakdownTab === 0 ? typeColor(label)
+    : onMap && label === OTHER.label ? "var(--t-autre)" : PALETTE[i % PALETTE.length]));
+  if (onMap && !rows.some(([label]) => label === selectedRegion)) selectedRegion = null;
   let start = 0;
   const stops = rows.map(([, count], i) => {
     const end = start + (count / total) * 100;
@@ -271,9 +348,18 @@ function renderBreakdown(total) {
     return stop;
   });
   $("donut").style.background = total ? `conic-gradient(${stops.join(", ")})` : "var(--line)";
+  $("donut").hidden = onMap;
+  $("regionMap").hidden = !onMap;
+  $("regionNote").hidden = !onMap;
+  if (onMap) renderRegionMap(rows, colors, total);
   $("donutTotal").textContent = total;
   $("breakdownBody").replaceChildren(...rows.map(([label, count], i) => {
-    const line = el("div", "breakdown-row");
+    const line = el(onMap ? "button" : "div", "breakdown-row");
+    if (onMap) {
+      line.type = "button";
+      line.setAttribute("aria-pressed", label === selectedRegion);
+      line.addEventListener("click", () => selectRegion(label, total));
+    }
     line.append(dot(colors[i]), el("span", "breakdown-label", label), el("span", "breakdown-count", count),
       el("span", "breakdown-pct", `${Math.round((count / total) * 100)} %`));
     return line;
@@ -359,7 +445,7 @@ function card(wine) {
     const node = el("button", "stepper-btn raised", text);
     node.type = "button";
     node.setAttribute("aria-label", `${label} ${wine.name} ${wine.year}`);
-    node.disabled = busy || (delta < 0 && wine.bottles === 0);
+    node.disabled = delta < 0 && wine.bottles === 0;  // pas désactivé pendant une écriture : le clic part en file
     node.addEventListener("click", () => move(wine, delta));
     return node;
   };
@@ -372,8 +458,9 @@ function card(wine) {
   return root;
 }
 
-function setLastMove(move) {
-  lastMove = move;
+// `restart` : un nouveau mouvement redonne UNDO_DELAY pour annuler.
+function setLastMove(move, restart = true) {
+  lastMove = move && restart ? { ...move, expires: Date.now() + UNDO_DELAY } : move;
   if (move) sessionStorage.setItem("lastMove", JSON.stringify(move));
   else sessionStorage.removeItem("lastMove");
 }
@@ -411,26 +498,75 @@ async function write(request, onSuccess, onRefused) {
     if (data) renderList();
   }
   await load();
+  if (moveQueue.length && !busy) sendMoves();  // clics tapés pendant cette écriture
 }
 
-const signed = (delta) => (delta > 0 ? `+${delta}` : `−${-delta}`);
+const signed = (delta) => (delta > 0 ? `+${delta}` : delta < 0 ? `−${-delta}` : "±0");
+const netOf = (series) => series.steps.reduce((sum, step) => sum + step.delta, 0);
+const seriesLabel = (series) => `${signed(netOf(series))} ${series.name}`;
+
+// Une autre action (ajout, modification, suppression) termine la série : le clic suivant en ouvre une autre.
+const closeSeries = () => { if (lastMove && lastMove.open) setLastMove({ ...lastMove, open: false }, false); };
+
+// Clics +/− tapés pendant une écriture : affichés tout de suite, envoyés ensuite, regroupés par vin.
+const moveQueue = [];
 
 function move(wine, delta) {
-  write(() => api("PATCH", `/api/wines/${wine.id}/delta`, { delta }), (result) => {
-    setLastMove({ id: result.id, label: `${signed(delta)} ${result.name}` });
-    showToast(`${signed(delta)} ${result.name} (${delta > 0 ? "Total" : "Reste"} : ${result.total})`, true);
+  const shown = data && data.wines.find((w) => w.id === wine.id);
+  if (!shown || shown.bottles + delta < 0 || shown.bottles + delta > 9999) return;
+  shown.bottles += delta;
+  render();
+  const last = moveQueue[moveQueue.length - 1];
+  if (last && last.id === wine.id) last.delta += delta;
+  else moveQueue.push({ id: wine.id, delta });
+  sendMoves();
+}
+
+async function sendMoves() {
+  while (moveQueue.length && !busy) {
+    const { id, delta } = moveQueue[0];
+    moveQueue.shift();
+    if (delta !== 0) await sendMove(id, delta);
+  }
+}
+
+function sendMove(wineId, delta) {
+  return write(() => store.move(wineId, delta), (result) => {
+    const step = { id: result.id, delta };
+    const series = lastMove && lastMove.open && lastMove.wine === wineId
+      ? { ...lastMove, steps: [...lastMove.steps, step] }
+      : { wine: wineId, name: result.name, steps: [step], open: true };
+    setLastMove(series);
+    const net = netOf(series);
+    showToast(`${seriesLabel(series)} (${net >= 0 ? "Total" : "Reste"} : ${result.total})`, true);
   });
 }
 
 function undo() {
   if (!lastMove) return;
-  const { id } = lastMove;
-  write(() => api("POST", `/api/movements/${id}/undo`, {}), (result) => {
-    setLastMove(null);
-    showToast(`Annulé : ${result.name}, ${result.total} bouteille(s)`);
-  }, (message, error) => {
-    if (error.status === 404) setLastMove(null);
-    showToast(message);
+  const series = lastMove;
+  const pending = [...series.steps];  // défaites de la plus récente à la plus ancienne
+  write(async () => {
+    let last;
+    try {
+      while (pending.length) {
+        try {
+          ({ result: last } = await store.undo(pending[pending.length - 1].id));
+        } catch (error) {
+          if (error.status === 404) pending.pop();  // étape expirée (serveur redémarré) : plus annulable
+          throw error;
+        }
+        pending.pop();
+      }
+    } finally {
+      // Quoi qu'il arrive (refus, panne), on ne garde que ce qui reste vraiment à annuler.
+      setLastMove(pending.length ? { ...series, steps: pending, open: false } : null);
+    }
+    return { result: last };
+  }, (result) => {
+    showToast(`Annulé : ${result.name}, ${plural(result.total, "bouteille")}`);
+  }, (message) => {
+    showToast(pending.length < series.steps.length ? `Annulation partielle : ${message}` : message);
   });
 }
 
@@ -573,7 +709,7 @@ const seenOf = (wine) => Object.fromEntries(FIELDS.map((f) => [f, wine[f]]));
 
 function askDelete() {
   const w = editing;
-  $("deleteText").textContent = `Supprimer définitivement « ${w.name} » (${w.year}) de la feuille ?`
+  $("deleteText").textContent = `Supprimer définitivement « ${w.name} » (${w.year}) de ${WHERE} ?`
     + (w.bottles ? ` ${plural(w.bottles, "bouteille")} en stock ${w.bottles > 1 ? "seront perdues" : "sera perdue"}.` : "");
   $("deleteBtn").hidden = true;
   $("formError").hidden = true;
@@ -583,9 +719,10 @@ function askDelete() {
 
 function confirmDelete() {
   const w = editing;
-  write(() => api("DELETE", `/api/wines/${w.id}`, { seen: seenOf(w) }), (result) => {
+  write(() => store.remove(w.id, seenOf(w)), (result) => {
     closeModal();
-    showToast(`Supprimé de la feuille : ${result.name}`);
+    closeSeries();
+    showToast(`Supprimé de ${WHERE} : ${result.name}`);
   }, (message) => {
     $("deleteConfirm").hidden = true;
     $("deleteBtn").hidden = false;
@@ -603,19 +740,95 @@ function save(event) {
     $("formError").hidden = false;
   };
   if (editing) {
-    write(() => api("PUT", `/api/wines/${editing.id}`, { seen: seenOf(editing), fields }), (result) => {
+    write(() => store.edit(editing.id, seenOf(editing), fields), (result) => {
       closeModal();
+      closeSeries();
       showToast(result.changed ? `Fiche mise à jour : ${result.name}` : "Aucun changement");
     }, refused);
   } else {
-    write(() => api("POST", "/api/wines", fields), (result) => {
+    write(() => store.add(fields), (result) => {
       closeModal();
-      if (result.id) setLastMove({ id: result.id, label: `${signed(result.delta)} ${result.name}` });
+      if (result.id) setLastMove({ wine: null, name: result.name, steps: [{ id: result.id, delta: result.delta }], open: false });
+      else closeSeries();
       showToast(result.created
-        ? `Ajouté à la feuille « Cave » : ${result.name} (${result.total} bt.)`
+        ? `Ajouté à ${LOCAL ? "votre cave" : "la feuille « Cave »"} : ${result.name} (${result.total} bt.)`
         : `Vin déjà présent : +${result.delta} (total ${result.total}). Sa fiche n'a pas été modifiée.`, Boolean(result.id));
     }, refused);
   }
+}
+
+// Ma cave : export / import. La validation complète du fichier a lieu avant toute écriture.
+let importing = null; // contenu JSON du fichier choisi, en attente du choix « fusionner / remplacer »
+
+function toggleCellar(open) {
+  $("cellarModal").classList.toggle("open", open);
+  $("importConfirm").hidden = true;
+  $("importError").hidden = true;
+  $("importFile").value = "";
+  importing = null;
+  if (open) $("cellarSheet").focus({ preventScroll: true });
+}
+
+function importMessage(text) {
+  hideToast();
+  $("importConfirm").hidden = true;
+  $("importError").textContent = text;
+  $("importError").hidden = false;
+}
+
+async function exportCellar() {
+  try {
+    const file = await store.exportCave();
+    const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
+    const link = el("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `pikrat-cave-${file.exported}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    showToast(`Cave exportée : ${plural(file.wines.length, "vin")}`);
+  } catch (error) {
+    importMessage(error.payload ? error.payload.error : "Export impossible : cave inaccessible.");
+  }
+}
+
+async function chooseImport() {
+  const file = $("importFile").files[0];
+  if (!file || !data) return;
+  $("importError").hidden = true;
+  let wines;
+  try {
+    importing = JSON.parse(await file.text());
+    wines = readImport(importing, data.today);
+  } catch (error) {
+    importing = null;
+    return importMessage(error instanceof ImportError ? error.message : "Ce fichier n'est pas une cave Pi-Krat.");
+  }
+  const bottles = wines.reduce((sum, w) => sum + w.bottles, 0);
+  const current = data.wines.length + data.problems.length;
+  const skipped = Array.isArray(importing.problems) ? importing.problems.length : 0;  // réponse du serveur
+  $("importText").textContent = `Ce fichier contient ${plural(wines.length, "vin")} (${plural(bottles, "bouteille")}).`
+    + (skipped ? ` ${plural(skipped, "ligne")} à vérifier ne ${skipped > 1 ? "seront" : "sera"} pas importée${skipped > 1 ? "s" : ""}.` : "")
+    + (current ? ` Votre cave en a ${current} : les ajouter, ou remplacer votre cave par ce fichier ?` : "");
+  const choice = (label, mode, className) => {
+    const button = el("button", className, label);
+    button.type = "button";
+    button.addEventListener("click", () => runImport(mode));
+    return button;
+  };
+  $("importChoices").replaceChildren(...(current
+    ? [choice("Ajouter à ma cave", "merge", "btn-primary"), choice(`Remplacer (${plural(current, "vin")} effacé${current > 1 ? "s" : ""})`, "replace", "btn-danger")]
+    : [choice("Importer", "replace", "btn-primary")]));
+  $("importConfirm").hidden = false;
+}
+
+function runImport(mode) {
+  const file = importing;
+  write(() => store.importCave(file, mode), (result) => {
+    toggleCellar(false);
+    setLastMove(null);
+    showToast(`Import terminé : ${plural(result.added, "vin")} ajouté${result.added > 1 ? "s" : ""}`
+      + (result.updated ? `, ${result.updated} complété${result.updated > 1 ? "s" : ""}` : ""));
+  }, (message) => importMessage(message));
 }
 
 function applyTheme(theme) {
@@ -637,9 +850,18 @@ document.addEventListener("click", (event) => {
   else undo();
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") { closeModal(); toggleBreakdown(false); }
+  if (event.key === "Escape") { closeModal(); toggleBreakdown(false); toggleCellar(false); }
 });
 $("syncBtn").addEventListener("click", load);
+$("cellarBtn").addEventListener("click", () => toggleCellar(true));
+$("cellarModal").addEventListener("click", (event) => {
+  if (event.target === $("cellarModal") || event.target.closest("[data-close-cellar]")) toggleCellar(false);
+});
+$("exportBtn").addEventListener("click", exportCellar);
+$("importBtn").addEventListener("click", () => $("importFile").click());
+$("importFile").addEventListener("change", chooseImport);
+$("importZone").hidden = $("emptyImport").hidden = !store.importCave;
+$("emptyImport").addEventListener("click", () => { toggleCellar(true); $("importFile").click(); });
 $("breakdownBtn").addEventListener("click", () => toggleBreakdown(true));
 document.querySelector("[data-close-breakdown]").addEventListener("click", () => toggleBreakdown(false));
 for (const step of document.querySelectorAll("[data-step]")) {
@@ -696,3 +918,11 @@ document.addEventListener("visibilitychange", refresh);
 window.addEventListener("focus", refresh);
 setInterval(() => { if (data) $("syncTime").textContent = ago(syncedAt); }, 30000);
 load();
+
+if (LOCAL) {
+  // Rien à synchroniser : la cave est sur l'appareil.
+  $("syncBtn").hidden = $("sheetsStatus").hidden = true;
+  document.querySelector(".modal-sub").textContent = "Enregistré sur cet appareil";
+  document.querySelector("#viewEmpty .state-desc").textContent =
+    "Votre cave est enregistrée sur cet appareil. Ajoutez votre premier vin, ou reprenez une cave exportée depuis Pi-Krat.";
+}

@@ -1,0 +1,190 @@
+{
+ "sheet_name": "Pi-Krat",
+ "sheet_url": "https://docs.google.com/spreadsheets/d/EXEMPLE/edit",
+ "today": "2026-11-27",
+ "types": [
+  "Blanc",
+  "Rouge",
+  "Rosé",
+  "Champagne",
+  "Champagne rosé",
+  "Effervescent",
+  "Effervescent rosé",
+  "Moelleux / liquoreux",
+  "Orange",
+  "Fortifié",
+  "Autre"
+ ],
+ "wines": [
+  {
+   "id": "7bcaea9b2efa3cab6336",
+   "row": 2,
+   "name": "Chablis 1er Cru Montée de Tonnerre",
+   "type": "Blanc",
+   "region": "Bourgogne",
+   "year": 2020,
+   "bottles": 4,
+   "grape": "Chardonnay",
+   "garde": 6,
+   "alert": {
+    "status": "soon",
+    "end_year": 2026
+   }
+  },
+  {
+   "id": "477cad5efdffc0ae4330",
+   "row": 4,
+   "name": "Sancerre Blanc - Les Romains",
+   "type": "Blanc",
+   "region": "Vallée de la Loire",
+   "year": 2022,
+   "bottles": 4,
+   "grape": "Sauvignon Blanc",
+   "garde": 2,
+   "alert": {
+    "status": "expired",
+    "end_year": 2024
+   }
+  },
+  {
+   "id": "ce4456d4c04a93f26a64",
+   "row": 5,
+   "name": "Château Chasse-Spleen",
+   "type": "Rouge",
+   "region": "Bordeaux",
+   "year": 2016,
+   "bottles": 6,
+   "grape": "Cabernet Sauvignon, Merlot",
+   "garde": 15,
+   "alert": {
+    "status": "ok",
+    "end_year": 2031
+   }
+  },
+  {
+   "id": "223c5fca5459a353d771",
+   "row": 6,
+   "name": "Crozes-Hermitage - Alain Graillot",
+   "type": "Rouge",
+   "region": "Vallée du Rhône",
+   "year": 2020,
+   "bottles": 5,
+   "grape": "Syrah",
+   "garde": 6,
+   "alert": {
+    "status": "soon",
+    "end_year": 2026
+   }
+  },
+  {
+   "id": "bf40c56eb818883e83a2",
+   "row": 7,
+   "name": "Morey-Saint-Denis - Domaine Dujac",
+   "type": "Rouge",
+   "region": "Bourgogne",
+   "year": 2019,
+   "bottles": 3,
+   "grape": "Pinot Noir",
+   "garde": null,
+   "alert": null
+  },
+  {
+   "id": "54849877011780e88545",
+   "row": 8,
+   "name": "Saint-Joseph - Vignes de l'Hospice",
+   "type": "Rouge",
+   "region": "Vallée du Rhône",
+   "year": 2018,
+   "bottles": 0,
+   "grape": "Syrah",
+   "garde": 6,
+   "alert": null
+  },
+  {
+   "id": "b9a3df9056fb8586a5f5",
+   "row": 9,
+   "name": "Ruinart Blanc de Blancs Brut",
+   "type": "Champagne",
+   "region": "Champagne",
+   "year": "NM",
+   "bottles": 4,
+   "grape": "Chardonnay",
+   "garde": null,
+   "alert": null
+  },
+  {
+   "id": "76cde29d3956395d1b43",
+   "row": 10,
+   "name": "Billecart-Salmon Brut Rosé",
+   "type": "Champagne rosé",
+   "region": "Champagne",
+   "year": "NM",
+   "bottles": 1,
+   "grape": "Chardonnay, Pinot Noir",
+   "garde": null,
+   "alert": null
+  },
+  {
+   "id": "7efba7b5e71ee4cbc365",
+   "row": 11,
+   "name": "Bandol Rosé - Domaine Tempier",
+   "type": "Rosé",
+   "region": "Provence",
+   "year": 2023,
+   "bottles": 3,
+   "grape": "Mourvèdre, Grenache",
+   "garde": 5,
+   "alert": {
+    "status": "ok",
+    "end_year": 2028
+   }
+  }
+ ],
+ "problems": [
+  {
+   "row": 3,
+   "reasons": [
+    "même vin (Nom, Type, Région, Année) que la ligne 13"
+   ],
+   "raw": [
+    "Riesling Le bouquet de Clémence",
+    "Blanc",
+    "Alsace",
+    "2021",
+    "2",
+    "Riesling",
+    "9"
+   ]
+  },
+  {
+   "row": 12,
+   "reasons": [
+    "« Année » doit être un millésime de 1900 à 2026, ou NM"
+   ],
+   "raw": [
+    "Chablis (essai)",
+    "Blanc",
+    "Bourgogne",
+    "20XX?",
+    "2",
+    "Chardonnay",
+    "5"
+   ]
+  },
+  {
+   "row": 13,
+   "reasons": [
+    "même vin (Nom, Type, Région, Année) que la ligne 3"
+   ],
+   "raw": [
+    "riesling le bouquet de clémence",
+    "blanc",
+    "Alsace",
+    "2021",
+    "1",
+    "",
+    ""
+   ]
+  }
+ ]
+}
