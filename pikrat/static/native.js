@@ -11,8 +11,13 @@ let core = null;
  * une fonction async, `await` le prendrait pour une promesse et appellerait « then » côté Android
  * (« Filesystem.then() is not implemented »), ce qui bloque pour toujours. On masque donc « then ».
  */
+const plugins = new Map();  // un seul enregistrement par plugin (Capacitor refuse les doublons)
+
 export async function plugin(name) {
   core = core || await import("./capacitor-core.js");
-  const native = core.registerPlugin(name);
-  return new Proxy(native, { get: (target, key) => (key === "then" ? undefined : target[key]) });
+  if (!plugins.has(name)) {
+    const native = core.registerPlugin(name);
+    plugins.set(name, new Proxy(native, { get: (target, key) => (key === "then" ? undefined : target[key]) }));
+  }
+  return plugins.get(name);
 }
