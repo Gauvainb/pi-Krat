@@ -49,3 +49,10 @@ test("un fichier présent mais illisible n'est jamais pris pour une cave vide", 
   fs.brokenRead = false;
   assert.equal(fs.files.get("pikrat-cave.json"), before);
 });
+
+test("un appel au téléphone qui ne répond jamais devient une erreur explicite", async () => {
+  const fs = fakeFs();
+  fs.readdir = () => new Promise(() => {});  // ne répond jamais
+  const storage = fileStorage(fs, 50);
+  await assert.rejects(storage.read("pikrat-cave"), /le téléphone ne répond pas \(liste des fichiers\)/);
+});
