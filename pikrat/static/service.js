@@ -270,10 +270,11 @@ export function asHttpError(error, sheetName) {
   } else if (error instanceof cellar.HeaderError || error instanceof MissingTab) {
     [status, payload] = [409, { state: "bad_headers", sheet_name: sheetName, error: error.message }];
   } else if (error instanceof SheetUnavailable) {
-    [status, payload] = [503, { state: "unreachable", sheet_name: sheetName, error: "cave inaccessible" }];
+    [status, payload] = [503, { state: "unreachable", sheet_name: sheetName, error: "cave inaccessible", detail: error.message }];
   } else {
     console.error(error);
-    [status, payload] = [500, { state: "unreachable", sheet_name: sheetName, error: "erreur interne" }];
+    [status, payload] = [500, { state: "unreachable", sheet_name: sheetName, error: "erreur interne",
+      detail: String((error && error.message) || error).slice(0, 200) }];
   }
   const result = new Error(payload.error);
   result.status = status;
