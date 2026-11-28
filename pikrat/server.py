@@ -18,12 +18,15 @@ FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/cormorant.woff2": ("cormorant.woff2", "font/woff2"),
+    "/inter.woff2": ("inter.woff2", "font/woff2"),
 }
 MAX_BODY = 16 * 1024
 ROUTES = (
     ("POST", re.compile(r"/api/wines"), "add"),
     ("PATCH", re.compile(r"/api/wines/([0-9a-f]{20})/delta"), "move"),
     ("PUT", re.compile(r"/api/wines/([0-9a-f]{20})"), "edit"),
+    ("DELETE", re.compile(r"/api/wines/([0-9a-f]{20})"), "delete"),
     ("POST", re.compile(r"/api/movements/([0-9a-f]{16})/undo"), "undo"),
 )
 
@@ -154,10 +157,11 @@ def make_server(address, service, allowed_hosts, sheet_name, sheet_url=None):
                 "move": lambda: service.move(match.group(1), body.get("delta")),
                 "edit": lambda: service.edit(match.group(1), part("seen"), part("fields")),
                 "undo": lambda: service.undo(match.group(1)),
+                "delete": lambda: service.delete(match.group(1), part("seen")),
             }
             self._guard(lambda: {"result": actions[name]()})
 
-        do_POST = do_PATCH = do_PUT = _write
+        do_POST = do_PATCH = do_PUT = do_DELETE = _write
 
     server = ThreadingHTTPServer(address, Handler)
     server.daemon_threads = True

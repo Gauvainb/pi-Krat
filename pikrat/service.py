@@ -160,3 +160,14 @@ class CellarService:
             if cells:
                 self.sheet.write_cells(cellar.TAB, cells)
             return {"name": wine.name, "changed": len(cells)}
+
+    def delete(self, wine_id, seen):
+        """Supprime la ligne entière, quel que soit le stock. Refus si la fiche a changé depuis."""
+        before = self._validated(seen)
+        with self.lock:
+            sheet = self._read()
+            row = self._find(sheet, wine_id)
+            if row.wine != before:
+                raise Refused("Cette fiche a changé entre-temps : rouvrez-la.")
+            self.sheet.delete_row(cellar.TAB, row.number)
+            return {"name": row.wine.name}

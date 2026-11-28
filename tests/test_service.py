@@ -216,3 +216,19 @@ class Editing(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Deletion(unittest.TestCase):
+    def test_deletes_the_whole_row_even_at_zero_stock(self):
+        service, sheet = make(row(bottles=0), row(name="Morgon", type_="Rouge"))
+        wine = service.load().rows[0].wine
+        self.assertEqual(service.delete(wine.id, fields(bottles=0))["name"], "Chablis")
+        self.assertEqual(sheet.data["Cave"], [HEADER, row(name="Morgon", type_="Rouge")])
+
+    def test_refused_if_the_row_changed_since_it_was_shown(self):
+        service, sheet = make(row())
+        wine_id = service.load().rows[0].wine.id
+        sheet.data["Cave"][1][4] = 7  # l'autre téléphone ou Gemini
+        with self.assertRaises(Refused):
+            service.delete(wine_id, fields())
+        self.assertEqual(len(sheet.data["Cave"]), 2)

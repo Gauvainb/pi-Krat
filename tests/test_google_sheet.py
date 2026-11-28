@@ -57,6 +57,11 @@ class Requests(unittest.TestCase):
         self.assertEqual(request["rows"][0]["values"], [
             {"userEnteredValue": {"stringValue": "=1+1"}}, {"userEnteredValue": {"numberValue": 0}}, {}, {}])
 
+    def test_delete_removes_exactly_the_sheet_row(self):
+        self.sheet.delete_row("Cave", 14)
+        request = self.session.calls[-1][2]["json"]["requests"][0]["deleteDimension"]
+        self.assertEqual(request["range"], {"sheetId": 7, "dimension": "ROWS", "startIndex": 13, "endIndex": 14})
+
     def test_every_failure_becomes_unavailable(self):
         for session in (Session(status=403), Session(error=OSError("réseau"))):
             with self.assertRaises(SheetUnavailable):

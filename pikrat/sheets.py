@@ -95,6 +95,11 @@ class GoogleSheet:
                                    "rows": [{"values": [cell(v) for v in values]}]}}
         self._call("POST", ":batchUpdate", json={"requests": [request]})
 
+    def delete_row(self, tab, row):
+        request = {"deleteDimension": {"range": {"sheetId": self.tabs()[tab], "dimension": "ROWS",
+                                                 "startIndex": row - 1, "endIndex": row}}}
+        self._call("POST", ":batchUpdate", json={"requests": [request]})
+
 
 class FakeSheet:
     """Feuille en mémoire pour les tests et l'aperçu local."""
@@ -143,3 +148,8 @@ class FakeSheet:
         while rows and all(v in ("", None) for v in rows[-1]):
             rows.pop()
         rows.append(list(values))
+
+    def delete_row(self, tab, row):
+        self._check()
+        self.writes += 1
+        del self.data[tab][row - 1]

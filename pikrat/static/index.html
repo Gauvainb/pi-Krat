@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ma Cave</title>
+  <title>Pi-Krat · Ma cave</title>
+  <meta name="theme-color" content="#1d1b1e">
+  <meta name="color-scheme" content="dark light">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
@@ -12,18 +14,20 @@
   <div class="app-viewport">
     <div id="errorBanner" class="error-banner" role="alert" hidden>
       <span id="errorBannerText"></span>
-      <button type="button" data-retry>Réessayer</button>
+      <button type="button" class="raised" data-retry>Réessayer</button>
     </div>
 
     <header class="header">
-      <div class="header-titles">
-        <h1>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#b3263e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 22h8M12 11v11M19 3l-7 8-7-8h14z"/></svg>
-          Ma Cave
-        </h1>
-        <div class="sheets-badge" id="sheetsStatus"><span class="status-dot"></span><span id="sheetsStatusText">Connexion à la feuille…</span></div>
+      <h1 class="brand">Pi-Krat<small>Ma cave</small></h1>
+      <div class="header-actions">
+        <button type="button" class="icon-btn raised" id="breakdownBtn" aria-label="Répartition des bouteilles" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>
+        </button>
+        <button type="button" class="icon-btn raised" id="themeBtn" aria-label="Changer de thème">
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
       </div>
-      <button type="button" class="header-theme" id="themeBtn">🌓 Thème</button>
     </header>
 
     <div class="stats-card" id="statsCard" hidden>
@@ -32,39 +36,36 @@
         <div class="stats-meta" id="statsMeta"></div>
       </div>
       <div class="stats-side">
-        <button type="button" class="sync-pill" id="syncBtn">📊 Synchro feuille</button>
-        <div class="sync-time" id="syncTime"></div>
+        <div class="sync-time" id="sheetsStatus"><span class="status-dot"></span><span id="syncTime"></span></div>
+        <button type="button" class="sync-btn raised" id="syncBtn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Synchro
+        </button>
       </div>
     </div>
 
-    <details class="breakdown" id="breakdown" hidden>
-      <summary>📊 Répartition des bouteilles</summary>
-      <div id="breakdownBody"></div>
-    </details>
-
     <div class="history-bar" id="historyBar" hidden>
       <span>Dernier mouvement : <strong id="historyText"></strong></span>
-      <button type="button" class="history-undo-btn" data-undo>↶ Annuler mon mouvement</button>
+      <button type="button" class="history-undo-btn raised" data-undo>↶ Annuler</button>
     </div>
 
     <main id="viewList" hidden>
       <div class="controls">
-        <div class="search-box">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="2" fill="none"/><line x1="21" y1="21" x2="16.65" y2="16.65" stroke="currentColor" stroke-width="2"/></svg>
-          <input type="search" id="searchInput" class="search-input" placeholder="Rechercher nom, type, région, année, cépage..." aria-label="Rechercher un vin">
-        </div>
+        <label class="search-box">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          <input type="search" id="searchInput" class="search-input" placeholder="Rechercher un vin, une région…" aria-label="Rechercher un vin">
+        </label>
         <div class="chips-scroll" id="filterChips"></div>
       </div>
       <div id="problems"></div>
+      <h2 class="section-title" id="listTitle"></h2>
       <div class="wine-grid" id="wineList"></div>
       <p class="list-empty" id="listEmpty" hidden>Aucun vin ne correspond.</p>
     </main>
 
     <div id="viewEmpty" class="state-view">
       <h2 class="state-title" id="emptyTitle"></h2>
-      <p class="state-desc">Aucune bouteille enregistrée pour l'instant. Ajoutez votre premier vin depuis l'application ou directement dans Google Sheets.</p>
-      <div class="sheets-tip">📊 <strong>Synchronisation continue :</strong><br>La webapp lit et écrit directement les colonnes de votre feuille Sheets.</div>
-      <button type="button" class="btn-primary" data-add>+ Ajouter une première bouteille</button>
+      <p class="state-desc">Ajoutez votre premier vin dans l'application ou sur Google Sheets.</p>
+      <button type="button" class="btn-primary" data-add>＋ Ajouter un vin</button>
     </div>
 
     <div id="viewError" class="state-view">
@@ -74,63 +75,98 @@
       <p class="state-last" id="errorLast"></p>
     </div>
 
-    <button type="button" class="fab-add" id="fabAdd" data-add hidden>+ <span>Ajouter un vin</span></button>
+    <button type="button" class="fab-add" id="fabAdd" data-add hidden>＋ <span>Ajouter un vin</span></button>
   </div>
 
+  <section class="breakdown-view" id="breakdown" role="dialog" aria-modal="true" aria-labelledby="breakdownTitle" hidden>
+    <div class="breakdown-inner">
+      <header class="header">
+        <button type="button" class="icon-btn raised" data-close-breakdown aria-label="Retour">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <h2 class="brand brand-sm" id="breakdownTitle">Répartition</h2>
+        <span class="icon-spacer"></span>
+      </header>
+      <div class="segmented" id="breakdownTabs" role="tablist"></div>
+      <div class="donut" id="donut"><div class="donut-hole"><span class="stats-num" id="donutTotal"></span><span class="donut-label">bouteilles</span></div></div>
+      <div class="breakdown-list" id="breakdownBody"></div>
+    </div>
+  </section>
+
   <div class="modal-backdrop" id="modal">
-    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-sheet" id="modalSheet" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <div class="modal-handle"></div>
       <div class="modal-header">
-        <h2 id="modalTitle"></h2>
-        <button type="button" class="modal-close" data-close aria-label="Fermer">✕</button>
+        <div>
+          <h2 id="modalTitle"></h2>
+          <p class="modal-sub">Enregistré directement dans la feuille</p>
+        </div>
+        <button type="button" class="icon-btn raised modal-close" data-close aria-label="Fermer">✕</button>
       </div>
       <form id="wineForm" autocomplete="off">
         <div class="form-group">
-          <label class="form-label" for="f-name">Nom du vin / Cuvée <span class="req">*</span></label>
-          <input id="f-name" name="name" class="form-input" maxlength="200" placeholder="Ex: Chablis 1er Cru, Château Chasse-Spleen..." required>
+          <label class="form-label" for="f-name">Nom / Cuvée</label>
+          <input id="f-name" name="name" class="form-input" maxlength="200" placeholder="Ex : Château Chasse-Spleen" required>
         </div>
+        <fieldset class="form-group">
+          <legend class="form-label">Type</legend>
+          <div class="type-picker" id="typePicker"></div>
+        </fieldset>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="f-type">Type <span class="req">*</span></label>
-            <select id="f-type" name="type" class="form-select" required></select>
+            <label class="form-label" for="f-region">Région</label>
+            <div class="combo">
+              <input id="f-region" name="region" class="form-input" maxlength="200" placeholder="Ex : Bourgogne" required
+                     role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="regionList">
+              <ul class="combo-list" id="regionList" role="listbox" hidden></ul>
+            </div>
           </div>
           <div class="form-group">
-            <label class="form-label" for="f-region">Région <span class="req">*</span> <span class="opt">(libre)</span></label>
-            <input id="f-region" name="region" class="form-input" maxlength="200" list="regions" placeholder="Ex: Bourgogne, Jura, Rioja..." required>
-            <datalist id="regions">
-              <option value="Alsace"></option><option value="Beaujolais"></option><option value="Bordeaux"></option>
-              <option value="Bourgogne"></option><option value="Champagne"></option><option value="Corse"></option>
-              <option value="Jura"></option><option value="Languedoc-Roussillon"></option><option value="Provence"></option>
-              <option value="Savoie"></option><option value="Sud-Ouest"></option><option value="Vallée de la Loire"></option>
-              <option value="Vallée du Rhône"></option><option value="Étranger (Italie, Espagne...)"></option>
-            </datalist>
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label" for="f-year">Année <span class="req">*</span> <span class="opt">(4 chiffres ou « NM »)</span></label>
-            <input id="f-year" name="year" class="form-input" pattern="\s*([0-9]{4}|[Nn][Mm])\s*" maxlength="4" placeholder="Ex: 2020 ou NM" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="f-bottles">Bouteilles <span class="req">*</span> <span class="opt">(entier ≥ 0)</span></label>
-            <input id="f-bottles" name="bottles" type="number" inputmode="numeric" class="form-input" min="0" max="9999" step="1" required>
+            <label class="form-label" for="f-year">Millésime</label>
+            <input id="f-year" name="year" class="form-input" pattern="\s*([0-9]{4}|[Nn][Mm])\s*" maxlength="4" placeholder="2020 ou NM" required>
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="f-garde">Garde (ans) <span class="opt">(durée max depuis millésime)</span></label>
-            <input id="f-garde" name="garde" type="number" inputmode="numeric" class="form-input" min="1" max="100" step="1" placeholder="Ex: 6">
-            <div class="garde-preview" id="gardePreview" hidden></div>
+            <label class="form-label" for="f-bottles">Bouteilles</label>
+            <div class="form-stepper">
+              <button type="button" class="stepper-btn raised" data-step="-1" aria-label="Une bouteille de moins">−</button>
+              <input id="f-bottles" name="bottles" type="number" inputmode="numeric" min="0" max="9999" step="1" required>
+              <button type="button" class="stepper-btn raised" data-step="1" aria-label="Une bouteille de plus">+</button>
+            </div>
           </div>
           <div class="form-group">
-            <label class="form-label" for="f-grape">Cépage <span class="opt">(optionnel)</span></label>
-            <input id="f-grape" name="grape" class="form-input" maxlength="200" placeholder="Ex: Chardonnay, Syrah...">
+            <label class="form-label" for="f-garde">Garde (ans)</label>
+            <input id="f-garde" name="garde" type="number" inputmode="numeric" class="form-input" min="1" max="100" step="1" placeholder="Optionnel">
           </div>
+        </div>
+        <div class="garde-preview" id="gardePreview" hidden></div>
+        <div class="form-group">
+          <label class="form-label" for="f-grape-input">Cépages</label>
+          <div class="combo">
+            <div class="grape-field" id="grapeField">
+              <span class="grape-chips" id="grapeChips"></span>
+              <input id="f-grape-input" class="grape-input" maxlength="80" placeholder="Ajouter un cépage"
+                     role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="grapeList">
+            </div>
+            <ul class="combo-list" id="grapeList" role="listbox" hidden></ul>
+          </div>
+          <input type="hidden" name="grape" id="f-grape">
         </div>
         <p class="form-error" id="formError" role="alert" hidden></p>
         <div class="form-actions">
-          <button type="button" class="btn-secondary" data-close>Annuler</button>
+          <button type="button" class="btn-secondary raised" data-close>Annuler</button>
           <button type="submit" class="btn-primary" id="submitBtn"></button>
+        </div>
+        <div class="delete-zone" id="deleteZone" hidden>
+          <button type="button" class="btn-link-danger" id="deleteBtn">Supprimer ce vin</button>
+          <div class="delete-confirm" id="deleteConfirm" role="alertdialog" aria-labelledby="deleteText" hidden>
+            <p id="deleteText"></p>
+            <div class="form-actions">
+              <button type="button" class="btn-secondary raised" id="deleteCancel">Garder</button>
+              <button type="button" class="btn-danger" id="deleteOk">Supprimer</button>
+            </div>
+          </div>
         </div>
       </form>
     </div>
@@ -138,7 +174,7 @@
 
   <div class="toast" id="toast" role="status">
     <span id="toastText"></span>
-    <button type="button" class="toast-undo" id="toastUndo" data-undo>Annuler</button>
+    <button type="button" class="toast-undo raised" id="toastUndo" data-undo>Annuler</button>
   </div>
 </body>
 </html>

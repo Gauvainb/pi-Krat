@@ -95,7 +95,7 @@ class Api(unittest.TestCase):
         self.assertEqual(self.sheet.writes, 0)
 
     def test_static_files_only(self):
-        for path, expected in (("/", 200), ("/app.js", 200), ("/style.css", 200), ("/healthz", 200),
+        for path, expected in (("/", 200), ("/app.js", 200), ("/style.css", 200), ("/inter.woff2", 200), ("/healthz", 200),
                                ("/../server.py", 404), ("/static/app.js", 404), ("/%2e%2e/__main__.py", 404)):
             status, _, response = self.call("GET", path)
             self.assertEqual(status, expected, path)

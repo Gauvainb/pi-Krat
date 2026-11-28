@@ -9,17 +9,39 @@ const SLUGS = {
   "Orange": "orange", "Fortifié": "fortifie", "Autre": "autre",
 };
 const FIELDS = ["name", "type", "region", "year", "bottles", "grape", "garde"];
+// Suggestions de base ; les valeurs déjà présentes dans la feuille s'y ajoutent.
+const REGIONS = [
+  "Alsace", "Beaujolais", "Bordeaux", "Bourgogne", "Bugey", "Champagne", "Corse", "Jura", "Languedoc",
+  "Lorraine", "Provence", "Roussillon", "Savoie", "Sud-Ouest", "Vallée de la Loire", "Vallée du Rhône",
+  "Afrique du Sud", "Allemagne", "Argentine", "Australie", "Autriche", "Chili", "Espagne", "États-Unis",
+  "Italie", "Nouvelle-Zélande", "Portugal", "Suisse",
+];
+const GRAPES = [
+  // rouges
+  "Cabernet franc", "Cabernet sauvignon", "Carignan", "Cinsault", "Côt (Malbec)", "Counoise", "Duras",
+  "Fer servadou", "Gamay", "Grenache", "Grolleau", "Marselan", "Merlot", "Mondeuse", "Mourvèdre", "Négrette",
+  "Nielluccio", "Petit verdot", "Pineau d'Aunis", "Pinot meunier", "Pinot noir", "Poulsard", "Sciaccarellu",
+  "Syrah", "Tannat", "Trousseau",
+  // blancs
+  "Aligoté", "Altesse", "Bourboulenc", "Chardonnay", "Chasselas", "Chenin", "Clairette", "Colombard",
+  "Gewurztraminer", "Grenache blanc", "Gros manseng", "Jacquère", "Len de l'El", "Marsanne", "Mauzac",
+  "Melon de Bourgogne", "Muscadelle", "Muscat", "Petit manseng", "Picpoul", "Pinot blanc", "Pinot gris",
+  "Riesling", "Roussanne", "Savagnin", "Sauvignon blanc", "Sauvignon gris", "Sémillon", "Sylvaner",
+  "Ugni blanc", "Vermentino", "Viognier",
+];
 
 let data = null;          // dernier instantané reçu ; null tant que la feuille n'est pas lisible
 let syncedAt = null;
 let sheetName = "Pi-Krat";
 let filter = "all";
+let breakdownTab = 0;
 let editing = null;       // vin tel qu'affiché à l'ouverture du formulaire
 let busy = false;         // une écriture à la fois depuis cet appareil
 let loadSequence = 0;
 let loadStarted = 0;
 let toastTimer = null;
 const ignored = new Set();
+let grapes = [];          // cépages du formulaire ouvert
 let lastMove = JSON.parse(sessionStorage.getItem("lastMove") || "null");  // mouvement de CET appareil
 
 function el(tag, className, text) {
@@ -31,6 +53,8 @@ function el(tag, className, text) {
 
 const fold = (value) => String(value).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
+const typeColor = (type) => `var(--t-${SLUGS[type] || "autre"})`;
+const isAlert = (w) => w.alert && w.alert.status !== "ok";
 
 async function api(method, path, body) {
   const options = { method, cache: "no-store" };
@@ -77,9 +101,8 @@ function showError(payload) {
     ? `Feuille « ${sheetName} » : ${payload.error}. Rien n'est modifié tant que la feuille n'est pas corrigée.`
     : `Impossible de joindre la feuille Google Sheets « ${sheetName} ». Veuillez vérifier la connexion ou les autorisations.`;
   $("errorLast").textContent = syncedAt ? `Dernière synchronisation réussie : ${ago(syncedAt)}` : "";
-  $("sheetsStatus").classList.add("offline");
-  $("sheetsStatusText").textContent = "Sheets : Inaccessible (Écriture bloquée)";
-  for (const id of ["statsCard", "breakdown", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
+  for (const id of ["statsCard", "breakdownBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
+  toggleBreakdown(false);
   $("viewEmpty").classList.remove("active");
   $("viewError").classList.add("active");
   hideToast();
@@ -96,13 +119,13 @@ function render() {
   const empty = wines.length === 0 && data.problems.length === 0;
   $("errorBanner").hidden = true;
   $("viewError").classList.remove("active");
-  $("sheetsStatus").classList.remove("offline");
-  $("sheetsStatusText").textContent = `Google Sheets : « ${sheetName} » (onglet Cave)`;
+  $("sheetsStatus").title = `Google Sheets : « ${sheetName} » (onglet Cave)`;
   $("viewEmpty").classList.toggle("active", empty);
-  $("emptyTitle").textContent = `Votre fichier « ${sheetName} » (onglet Cave) est vierge`;
+  $("emptyTitle").textContent = "Votre cave Pi-Krat attend sa première mise en bouteille.";
   $("viewList").hidden = empty;
   $("statsCard").hidden = empty;
-  $("breakdown").hidden = empty;
+  $("breakdownBtn").hidden = empty;
+  if (empty) toggleBreakdown(false);
   $("fabAdd").hidden = empty;
   renderHistory(empty);
 
@@ -110,10 +133,10 @@ function render() {
   const out = wines.filter((w) => w.bottles === 0).length;
   $("totalCount").textContent = total;
   $("totalLabel").textContent = total > 1 ? "bouteilles" : "bouteille";
-  $("statsMeta").textContent = plural(wines.length, "référence") + " " + (wines.length > 1 ? "répertoriées" : "répertoriée")
-    + (out ? ` (dont ${out} ${out > 1 ? "épuisées" : "épuisée"} à 0)` : "")
-    + (data.problems.length ? ` · ${plural(data.problems.length, "ligne")} à vérifier, non comptée${data.problems.length > 1 ? "s" : ""}` : "");
-  $("syncTime").textContent = `Synchro : ${ago(syncedAt)}`;
+  $("statsMeta").textContent = plural(wines.length, "référence")
+    + (out ? ` · ${out} ${out > 1 ? "épuisées" : "épuisée"}` : "")
+    + (data.problems.length ? ` · ${plural(data.problems.length, "ligne")} à vérifier` : "");
+  $("syncTime").textContent = ago(syncedAt);
   renderChips(total);
   renderBreakdown(total);
   renderProblems();
@@ -126,43 +149,69 @@ function renderHistory(hide) {
 }
 
 function renderChips(total) {
-  const alerts = data.wines.filter((w) => w.alert && w.alert.status !== "ok").length;
-  const chips = [["all", "Tous", total], ["alert", "🚨 À boire", alerts]];
+  const alerts = data.wines.filter(isAlert).length;
+  const chips = [["all", "Tous", total], ["alert", "À boire", alerts]];
   for (const type of data.types) {
     chips.push([type, type, data.wines.filter((w) => w.type === type).reduce((s, w) => s + w.bottles, 0)]);
   }
   const box = $("filterChips");
   const scroll = box.scrollLeft;
   box.replaceChildren(...chips.map(([key, label, count]) => {
-    const chip = el("button", "chip" + (key === "alert" ? " alert-chip" : "") + (key === filter ? " active" : ""));
+    const chip = el("button", "chip" + (key === filter ? " active" : ""));
     chip.type = "button";
     chip.setAttribute("aria-pressed", key === filter);
-    if (SLUGS[key]) chip.append(el("span", `type-dot dot-${SLUGS[key]}`));
-    chip.append(label + " ", el("span", "chip-count", `(${count})`));
+    if (key !== "all") chip.append(dot(key === "alert" ? "var(--warn)" : typeColor(key)));
+    chip.append(label, el("span", "chip-count", count));
     chip.addEventListener("click", () => { filter = key; renderChips(total); renderList(); });
     return chip;
   }));
   box.scrollLeft = scroll;
 }
 
+function dot(color) {
+  const node = el("span", "type-dot");
+  node.style.setProperty("--tc", color);
+  return node;
+}
+
 // Totaux par type, région et millésime, calculés sur les vins en stock.
-const BREAKDOWNS = [["Par type", (w) => w.type], ["Par région", (w) => w.region], ["Par millésime", (w) => String(w.year)]];
+const BREAKDOWNS = [["Type", (w) => w.type], ["Région", (w) => w.region], ["Millésime", (w) => String(w.year)]];
+const PALETTE = ["#8e2a3c", "#d9c48e", "#c9a96e", "#d98a8f", "#b56a76", "#a9b89e", "#c8893a", "#6b3a4a", "#c99aa6", "#7d756d"];
 
 function renderBreakdown(total) {
-  $("breakdownBody").replaceChildren(...BREAKDOWNS.map(([title, key]) => {
-    const counts = new Map();
-    for (const w of data.wines) if (w.bottles > 0) counts.set(key(w), (counts.get(key(w)) || 0) + w.bottles);
-    const group = el("div", "breakdown-group");
-    group.append(el("h3", "breakdown-title", title));
-    for (const [label, count] of [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr"))) {
-      const line = el("div", "breakdown-row");
-      const bar = el("span", "breakdown-bar");
-      bar.style.width = `${Math.round((count / total) * 100)}%`;
-      line.append(el("span", "breakdown-label", label), el("span", "breakdown-count", count), bar);
-      group.append(line);
-    }
-    return group;
+  $("breakdownTabs").replaceChildren(...BREAKDOWNS.map(([title], index) => {
+    const tab = el("button", "", title);
+    tab.type = "button";
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-selected", index === breakdownTab);
+    tab.addEventListener("click", () => { breakdownTab = index; renderBreakdown(total); });
+    return tab;
   }));
+  const key = BREAKDOWNS[breakdownTab][1];
+  const counts = new Map();
+  for (const w of data.wines) if (w.bottles > 0) counts.set(key(w), (counts.get(key(w)) || 0) + w.bottles);
+  const rows = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr"));
+  const colors = rows.map(([label], i) => (breakdownTab === 0 ? typeColor(label) : PALETTE[i % PALETTE.length]));
+  let start = 0;
+  const stops = rows.map(([, count], i) => {
+    const end = start + (count / total) * 100;
+    const stop = `${colors[i]} ${start}% ${end}%`;
+    start = end;
+    return stop;
+  });
+  $("donut").style.background = total ? `conic-gradient(${stops.join(", ")})` : "var(--line)";
+  $("donutTotal").textContent = total;
+  $("breakdownBody").replaceChildren(...rows.map(([label, count], i) => {
+    const line = el("div", "breakdown-row");
+    line.append(dot(colors[i]), el("span", "breakdown-label", label), el("span", "breakdown-count", count),
+      el("span", "breakdown-pct", `${Math.round((count / total) * 100)} %`));
+    return line;
+  }));
+}
+
+function toggleBreakdown(open) {
+  $("breakdown").hidden = !open;
+  document.body.style.overflow = open ? "hidden" : "";
 }
 
 function renderProblems() {
@@ -193,25 +242,28 @@ function renderProblems() {
 function renderList() {
   const terms = fold($("searchInput").value).split(/\s+/).filter(Boolean);
   const shown = data.wines.filter((w) => {
-    if (filter === "alert" && !(w.alert && w.alert.status !== "ok")) return false;
+    if (filter === "alert" && !isAlert(w)) return false;
     if (filter !== "all" && filter !== "alert" && w.type !== filter) return false;
     const text = fold([w.name, w.type, w.region, w.year, w.grape].join(" "));
     return terms.every((term) => text.includes(term));
   });
   $("wineList").replaceChildren(...shown.map(card));
+  const label = filter === "all" ? "Toute la cave" : filter === "alert" ? "À boire bientôt" : filter;
+  $("listTitle").textContent = `${label} · ${shown.length}`;
   $("listEmpty").hidden = shown.length > 0 || data.wines.length === 0;
 }
 
 function gardeBadge(wine) {
   if (!wine.alert) return null;
   const { status, end_year: end } = wine.alert;
-  if (status === "soon") return el("span", "garde-badge garde-soon", `⏰ À boire (Garde ${wine.garde} ans • fin ${end})`);
-  if (status === "expired") return el("span", "garde-badge garde-expired", `⚠️ Garde dépassée (${wine.garde} ans • fin ${end})`);
-  return el("span", "garde-badge garde-ok", `Garde : ${wine.garde} ans (${end})`);
+  if (status === "soon") return el("span", "tag tag-soon", `À boire · fin ${end}`);
+  if (status === "expired") return el("span", "tag tag-expired", `Garde dépassée · ${end}`);
+  return el("span", "tag", `Garde · jusqu'en ${end}`);
 }
 
 function card(wine) {
   const root = el("div", "wine-card" + (wine.bottles === 0 ? " empty-stock" : ""));
+  root.style.setProperty("--tc", typeColor(wine.type));
   const info = el("div", "wine-info");
   info.tabIndex = 0;
   info.setAttribute("role", "button");
@@ -222,19 +274,18 @@ function card(wine) {
   });
   const header = el("div", "wine-header");
   header.append(el("span", "wine-year", wine.year), el("span", "wine-region", wine.region));
+  const tags = el("div", "wine-tags");
   const badge = gardeBadge(wine);
-  if (badge) header.append(badge);
-  if (wine.bottles === 0) header.append(el("span", "out-stock-pill", "Épuisé (0 bt.)"));
-  const footer = el("div", "wine-footer");
-  const type = el("span", `type-badge type-${SLUGS[wine.type]}`);
-  type.append(el("span", "type-dot"), wine.type);
-  footer.append(type);
-  if (wine.grape) footer.append(el("span", "cepage-tag", wine.grape));
-  info.append(header, el("div", "wine-name", wine.name), footer);
+  if (badge) tags.append(badge);
+  if (wine.bottles === 0) tags.append(el("span", "tag", "Épuisé"));
+  const body = el("div", "wine-body");
+  body.append(header, el("div", "wine-name", wine.name),
+    el("div", "wine-sub", wine.grape ? `${wine.type} · ${wine.grape}` : wine.type), tags);
+  info.append(body);
 
   const stepper = el("div", "stepper");
   const button = (text, delta, label) => {
-    const node = el("button", "stepper-btn", text);
+    const node = el("button", "stepper-btn raised", text);
     node.type = "button";
     node.setAttribute("aria-label", `${label} ${wine.name} ${wine.year}`);
     node.disabled = busy || (delta < 0 && wine.bottles === 0);
@@ -242,9 +293,9 @@ function card(wine) {
     return node;
   };
   stepper.append(
-    button("−", -1, "Retirer une bouteille de"),
-    el("span", "stepper-val" + (wine.bottles === 0 ? " zero" : ""), wine.bottles),
     button("+", 1, "Ajouter une bouteille de"),
+    el("span", "stepper-val" + (wine.bottles === 0 ? " zero" : ""), wine.bottles),
+    button("−", -1, "Retirer une bouteille de"),
   );
   root.append(info, stepper);
   return root;
@@ -270,7 +321,7 @@ function hideToast() { $("toast").classList.remove("show"); }
 async function write(request, onSuccess, onRefused) {
   if (busy) return;
   busy = true;
-  $("submitBtn").disabled = true;
+  $("submitBtn").disabled = $("deleteOk").disabled = true;
   if (data) renderList();
   try {
     const { result } = await request();
@@ -285,7 +336,7 @@ async function write(request, onSuccess, onRefused) {
     if (onRefused) onRefused(message, error); else showToast(message);
   } finally {
     busy = false;
-    $("submitBtn").disabled = false;
+    $("submitBtn").disabled = $("deleteOk").disabled = false;
     if (data) renderList();
   }
   await load();
@@ -312,6 +363,90 @@ function undo() {
   });
 }
 
+// Plusieurs cépages = une seule cellule « Cépage », séparés par des virgules (lisible par Gemini).
+const splitGrapes = (text) => String(text || "").split(/[,;/]/).map((g) => g.trim()).filter(Boolean);
+
+function uniqueSorted(values) {
+  const seen = new Map();
+  for (const v of values) if (v && !seen.has(fold(v))) seen.set(fold(v), v);
+  return [...seen.values()].sort((a, b) => a.localeCompare(b, "fr"));
+}
+
+function renderGrapes() {
+  $("f-grape").value = grapes.join(", ");
+  $("grapeChips").replaceChildren(...grapes.map((grape, index) => {
+    const chip = el("span", "grape-chip", grape);
+    const remove = el("button", "", "✕");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Retirer ${grape}`);
+    remove.addEventListener("click", () => { grapes.splice(index, 1); renderGrapes(); $("f-grape-input").focus(); });
+    chip.append(remove);
+    return chip;
+  }));
+}
+
+function addGrape(value) {
+  const grape = value.trim();
+  if (grape && !grapes.some((g) => fold(g) === fold(grape))) grapes.push(grape);
+  $("f-grape-input").value = "";
+  renderGrapes();
+}
+
+// Liste de suggestions sous un champ : filtre sans accents, flèches + Entrée, toucher pour choisir.
+function setupCombo(input, list, { source, pick, create = false, openOnFocus = true }) {
+  let items = [];
+  let active = -1;
+  const close = () => {
+    list.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+    active = -1;
+  };
+  const highlight = (index) => {
+    active = index;
+    [...list.children].forEach((option, n) => option.setAttribute("aria-selected", n === index));
+    if (index >= 0) input.setAttribute("aria-activedescendant", list.children[index].id);
+    else input.removeAttribute("aria-activedescendant");
+  };
+  const choose = (index) => { pick(items[index].value); close(); };
+  const open = () => {
+    const typed = input.value.trim();
+    const query = fold(typed);
+    const all = source();
+    items = all.filter((v) => fold(v).includes(query))
+      .sort((a, b) => fold(b).startsWith(query) - fold(a).startsWith(query))
+      .map((value) => ({ value, label: value }));
+    if (create && typed && !all.some((v) => fold(v) === query)) items.push({ value: typed, label: `Ajouter « ${typed} »`, create: true });
+    list.replaceChildren(...items.map((item, index) => {
+      const option = el("li", "combo-option" + (item.create ? " create" : ""), item.label);
+      option.id = `${list.id}-${index}`;
+      option.setAttribute("role", "option");
+      option.addEventListener("click", () => choose(index));  // au relâcher : le doigt peut faire défiler la liste
+      return option;
+    }));
+    list.hidden = items.length === 0;
+    input.setAttribute("aria-expanded", String(!list.hidden));
+    highlight(-1);
+  };
+  list.addEventListener("mousedown", (event) => event.preventDefault());  // garde le focus dans le champ
+  input.addEventListener("input", open);
+  if (openOnFocus) input.addEventListener("focus", open);
+  input.addEventListener("blur", close);
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (list.hidden) open();
+      highlight(event.key === "ArrowDown" ? Math.min(active + 1, items.length - 1) : Math.max(active - 1, -1));
+    } else if (event.key === "Enter" && !list.hidden && active >= 0) {
+      event.preventDefault();
+      choose(active);
+    } else if (event.key === "Escape" && !list.hidden) {
+      event.stopPropagation();
+      close();
+    }
+  });
+}
+
 function formValues() {
   const form = $("wineForm").elements;
   const values = Object.fromEntries(FIELDS.map((f) => [f, form[f].value.trim()]));
@@ -326,39 +461,78 @@ function updatePreview() {
   $("gardePreview").hidden = !show;
   if (show) {
     const end = Number(year) + garde;
-    $("gardePreview").textContent = `Fin de garde : 31/12/${end} (alerte au 30/06/${end})`;
+    $("gardePreview").textContent = `À boire jusqu'en ${end} (alerte au 30/06/${end})`;
   }
 }
 
 function openModal(wine = null) {
   if (!data || busy) return;
+  toggleBreakdown(false);
   editing = wine;
   const form = $("wineForm");
   form.reset();
-  form.elements.type.replaceChildren(...data.types.map((t) => new Option(t, t)));
+  $("typePicker").replaceChildren(...data.types.map((t) => {
+    const option = el("label", "type-option");
+    const input = el("input");
+    Object.assign(input, { type: "radio", name: "type", value: t, required: true });
+    const text = el("span");
+    text.append(dot(typeColor(t)), t);
+    option.append(input, text);
+    return option;
+  }));
   if (wine) for (const f of FIELDS) form.elements[f].value = wine[f] ?? "";
   else form.elements.bottles.value = 1;
-  $("modalTitle").textContent = wine ? "Modifier la bouteille" : "Ajouter une bouteille";
-  $("submitBtn").textContent = wine ? "Mettre à jour dans Sheets" : "Enregistrer dans Sheets";
+  grapes = wine ? splitGrapes(wine.grape) : [];
+  renderGrapes();
+  $("modalTitle").textContent = wine ? wine.name : "Nouveau vin";
+  $("submitBtn").textContent = wine ? "Enregistrer" : "Ajouter";
   $("formError").hidden = true;
+  $("deleteZone").hidden = !wine;
+  $("deleteBtn").hidden = false;
+  $("deleteConfirm").hidden = true;
   updatePreview();
   hideToast();  // sinon il recouvre « Enregistrer » sur mobile
   $("modal").classList.add("open");
-  form.elements.name.focus();
+  $("modalSheet").focus({ preventScroll: true });  // pas sur un champ : n'ouvre pas le clavier Android
 }
 
 function closeModal() { $("modal").classList.remove("open"); }
 
+const seenOf = (wine) => Object.fromEntries(FIELDS.map((f) => [f, wine[f]]));
+
+function askDelete() {
+  const w = editing;
+  $("deleteText").textContent = `Supprimer définitivement « ${w.name} » (${w.year}) de la feuille ?`
+    + (w.bottles ? ` ${plural(w.bottles, "bouteille")} en stock ${w.bottles > 1 ? "seront perdues" : "sera perdue"}.` : "");
+  $("deleteBtn").hidden = true;
+  $("formError").hidden = true;
+  $("deleteConfirm").hidden = false;
+  $("deleteConfirm").scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+function confirmDelete() {
+  const w = editing;
+  write(() => api("DELETE", `/api/wines/${w.id}`, { seen: seenOf(w) }), (result) => {
+    closeModal();
+    showToast(`Supprimé de la feuille : ${result.name}`);
+  }, (message) => {
+    $("deleteConfirm").hidden = true;
+    $("deleteBtn").hidden = false;
+    $("formError").textContent = message;
+    $("formError").hidden = false;
+  });
+}
+
 function save(event) {
   event.preventDefault();
+  addGrape($("f-grape-input").value);  // cépage tapé mais pas encore validé
   const fields = formValues();
   const refused = (message) => {
     $("formError").textContent = message;
     $("formError").hidden = false;
   };
   if (editing) {
-    const seen = Object.fromEntries(FIELDS.map((f) => [f, editing[f]]));
-    write(() => api("PUT", `/api/wines/${editing.id}`, { seen, fields }), (result) => {
+    write(() => api("PUT", `/api/wines/${editing.id}`, { seen: seenOf(editing), fields }), (result) => {
       closeModal();
       showToast(result.changed ? `Fiche mise à jour : ${result.name}` : "Aucun changement");
     }, refused);
@@ -375,6 +549,7 @@ function save(event) {
 
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#1d1b1e" : "#ebe6df";
   localStorage.setItem("theme", theme);
 }
 
@@ -390,15 +565,60 @@ document.addEventListener("click", (event) => {
   else if (target.hasAttribute("data-retry")) load();
   else undo();
 });
-document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeModal(); });
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") { closeModal(); toggleBreakdown(false); }
+});
 $("syncBtn").addEventListener("click", load);
+$("breakdownBtn").addEventListener("click", () => toggleBreakdown(true));
+document.querySelector("[data-close-breakdown]").addEventListener("click", () => toggleBreakdown(false));
+for (const step of document.querySelectorAll("[data-step]")) {
+  step.addEventListener("click", () => {
+    const input = $("f-bottles");
+    input.value = Math.max(0, (Number(input.value) || 0) + Number(step.dataset.step));
+  });
+}
 $("searchInput").addEventListener("input", () => { if (data) renderList(); });
 $("wineForm").addEventListener("submit", save);
+$("deleteBtn").addEventListener("click", askDelete);
+setupCombo($("f-region"), $("regionList"), {
+  source: () => uniqueSorted([...REGIONS, ...(data ? data.wines.map((w) => w.region) : [])]),
+  pick: (value) => { $("f-region").value = value; },
+});
+setupCombo($("f-grape-input"), $("grapeList"), {
+  source: () => uniqueSorted([...GRAPES, ...(data ? data.wines.flatMap((w) => splitGrapes(w.grape)) : [])])
+    .filter((g) => !grapes.some((chosen) => fold(chosen) === fold(g))),
+  pick: addGrape,
+  create: true,
+  openOnFocus: false,  // sinon la liste masque « Enregistrer » après le retrait d'un cépage
+});
+$("f-grape-input").addEventListener("input", (event) => {
+  const parts = event.target.value.split(/[,;]/);
+  if (parts.length < 2) return;
+  const rest = parts.pop();
+  parts.forEach(addGrape);
+  event.target.value = rest;
+  event.target.dispatchEvent(new Event("input"));  // rafraîchit les suggestions
+});
+$("grapeField").addEventListener("click", (event) => { if (event.target === $("grapeField")) $("f-grape-input").focus(); });
+$("f-grape-input").addEventListener("keydown", (event) => {
+  const input = event.target;
+  if (event.defaultPrevented) return;
+  if (event.key === "Enter" && input.value.trim()) {
+    event.preventDefault();
+    addGrape(input.value);
+    input.dispatchEvent(new Event("input"));  // rafraîchit les suggestions
+  } else if (event.key === "Backspace" && !input.value && grapes.length) {
+    grapes.pop();
+    renderGrapes();
+  }
+});
+$("deleteOk").addEventListener("click", confirmDelete);
+$("deleteCancel").addEventListener("click", () => { $("deleteConfirm").hidden = true; $("deleteBtn").hidden = false; });
 $("wineForm").addEventListener("input", updatePreview);
 // Relit la feuille au retour sur l'appli (modifications de l'autre téléphone ou de Gemini).
 // « focus » et « visibilitychange » arrivent ensemble : une seule lecture (quota Google).
 const refresh = () => { if (!document.hidden && Date.now() - loadStarted > 3000) load(); };
 document.addEventListener("visibilitychange", refresh);
 window.addEventListener("focus", refresh);
-setInterval(() => { if (data) $("syncTime").textContent = `Synchro : ${ago(syncedAt)}`; }, 30000);
+setInterval(() => { if (data) $("syncTime").textContent = ago(syncedAt); }, 30000);
 load();
