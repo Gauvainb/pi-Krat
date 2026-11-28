@@ -10,7 +10,7 @@ BRANCHE=${1:?usage : outils/apk.sh <branche>}
 RUN=$(gh run list -R Gauvainb/pi-Krat -w apk -b "$BRANCHE" -s success -L 1 --json databaseId,headSha -q '.[0] | "\(.databaseId) \(.headSha)"')
 [ -n "$RUN" ] || { echo "Pas encore d'APK réussie pour $BRANCHE." >&2; exit 1; }
 set -- $RUN
-rm -rf "$DOSSIER" && mkdir -p "$DOSSIER"
+mkdir -p "$DOSSIER" && find "$DOSSIER" -mindepth 1 -delete  # dossier gardé : l'émulateur le voit toujours
 gh run download "$1" -R Gauvainb/pi-Krat -n pikrat-apk -D "$DOSSIER"
 VERSION=$(echo "$2" | cut -c1-7)
 mv "$DOSSIER/app-debug.apk" "$DOSSIER/pikrat-$VERSION.apk"
