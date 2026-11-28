@@ -16,6 +16,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Clé de test fixe fournie par la CI (secret ANDROID_TEST_KEYSTORE) : toutes les APK de test ont
+    // la même signature, une nouvelle version s'installe par-dessus l'ancienne. Sans elle : clé par défaut.
+    signingConfigs {
+        debug {
+            def testKeystore = System.getenv("PIKRAT_TEST_KEYSTORE")
+            if (testKeystore) {
+                storeFile file(testKeystore)
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
