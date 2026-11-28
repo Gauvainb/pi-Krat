@@ -4,7 +4,9 @@
 # Usage : outils/emulateur.sh [--propre]   (--propre : désinstalle d'abord, la cave de l'émulateur est perdue)
 #         outils/emulateur.sh --test        (installation propre + parcours complet outils/test-android.cjs)
 set -eu
-APK=$(ls "$HOME"/pikrat-apk/*.apk | head -1)
+APK=$(ls "$HOME"/pikrat-apk/*.apk | head -1)  # version release, celle des utilisateurs
+# Le parcours automatique pilote la WebView : il lui faut la version débogable (même signature).
+[ "${1:-}" = "--test" ] && APK="$HOME/pikrat-apk/debug/app-debug.apk"
 E="docker exec pikrat-android"
 docker cp "$APK" pikrat-android:/tmp/pikrat.apk
 case "${1:-}" in --propre|--test) $E adb uninstall fr.pikrat.app >/dev/null 2>&1 || true ;; esac
