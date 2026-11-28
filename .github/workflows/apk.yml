@@ -27,6 +27,17 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: gradle
+      - name: Clé de signature de test
+        # Même clé à chaque version : une nouvelle APK s'installe par-dessus l'ancienne (la cave reste).
+        # Sans le secret, Gradle prend une clé aléatoire et Android refuse la mise à jour.
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_TEST_KEYSTORE }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            mkdir -p ~/.android && printf '%s' "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
+          else
+            echo "::warning::secret ANDROID_TEST_KEYSTORE absent : clé de test aléatoire, mise à jour impossible sans désinstaller"
+          fi
       - name: Appli web + projet Android
         working-directory: app
         run: |
