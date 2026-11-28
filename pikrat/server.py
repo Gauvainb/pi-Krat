@@ -28,6 +28,7 @@ FILES = {
     "/native.js": ("native.js", "text/javascript; charset=utf-8"),
     "/alerts.js": ("alerts.js", "text/javascript; charset=utf-8"),
     "/google.js": ("google.js", "text/javascript; charset=utf-8"),
+    "/share.js": ("share.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/cormorant.woff2": ("cormorant.woff2", "font/woff2"),
     "/inter.woff2": ("inter.woff2", "font/woff2"),

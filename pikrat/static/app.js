@@ -7,6 +7,7 @@ import { browserStorage, fileStorage, localStore, sheetsStore } from "./store-lo
 import { GoogleSheet, SetupError, checkKey, explain, sheetId as parseSheetId } from "./google.js";
 import { isNative, plugin } from "./native.js";
 import { notification, planAlerts } from "./alerts.js";
+import { decodeShare, encodeShare } from "./share.js";
 
 // Deux éditions : l'installation locale (la feuille via le serveur) et l'appli (APK, ou aperçu dans un
 // navigateur), où chacun choisit sa source : « Sur ce téléphone » ou son propre « Google Sheets ».
@@ -203,6 +204,7 @@ function showSetup() {
   data = null;
   $("setupKeyNote").hidden = true;
   $("setupBack").hidden = !LOCAL;
+  $("setupScanZone").hidden = !(LOCAL && isNative());
   $("setupForm").hidden = false;
   $("copyOffer").hidden = true;
   if (LOCAL) {
@@ -253,12 +255,13 @@ async function copySetupEmail() {
 
 // Appli : vérifie la clé et la feuille directement auprès de Google, prépare une feuille vide, puis
 // enregistre le réglage. Si le téléphone a déjà des vins, propose de les copier dans la feuille.
-async function connectSheets() {
-  let candidate;
+async function connectSheets(shared = null) {
+  let candidate = shared;
   try {
-    checkKey(setupKey);
-    const id = parseSheetId($("setupSheet").value);
-    candidate = { source: "sheets", sheetId: id, key: setupKey };
+    if (!candidate) {
+      checkKey(setupKey);
+      candidate = { source: "sheets", sheetId: parseSheetId($("setupSheet").value), key: setupKey };
+    }
     await openSheets(candidate).service.load();  // crée l'onglet « Cave » et ses en-têtes si la feuille est vide
   } catch (error) {
     const message = error instanceof SetupError ? error.message
@@ -319,6 +322,61 @@ async function finishSetup(event) {
     busy = false;
     $("setupSubmit").disabled = false;
     $("setupSubmit").textContent = "Connecter ma cave";
+  }
+}
+
+// --- Partage de la cave Google Sheets par QR code (APK) -----------------------------------------
+// Le téléphone qui a la cave affiche un QR code (feuille + clé) ; l'autre le scanne : rien à saisir.
+async function showShare() {
+  const { default: qrcode } = await import("./qrcode.mjs");  // copié dans l'APK par build-web.sh
+  const qr = qrcode(0, "L");  // écran à caméra : peu d'erreurs, et des carrés plus gros
+  qr.addData(encodeShare(await readSource()), "Alphanumeric");
+  qr.make();
+  const size = qr.getModuleCount();
+  let d = "";
+  for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) if (qr.isDark(r, c)) d += `M${c + 4} ${r + 4}h1v1h-1z`;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${size + 8} ${size + 8}`);  // marge blanche de 4 carrés, exigée par les lecteurs
+  svg.setAttribute("shape-rendering", "crispEdges");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "QR code de partage de la cave");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", d);
+  svg.append(path);
+  $("shareQr").replaceChildren(svg);
+  toggleCellar(false);
+  $("shareView").hidden = false;
+}
+
+async function scanShare() {
+  if (busy) return;
+  setupMessage("setupError", "");
+  let text;
+  try {
+    const scanner = await plugin("CapacitorBarcodeScanner");
+    ({ ScanResult: text } = await scanner.scanBarcode({
+      hint: 0,  // QR code
+      scanInstructions: "Visez le QR code affiché sur le téléphone de votre proche",
+    }));
+  } catch (error) {
+    if (!/cancel/i.test(error.message || "")) setupMessage("setupError", `Scan impossible : ${error.message}`);
+    return;
+  }
+  let shared;
+  try {
+    shared = decodeShare(text);
+  } catch (error) {
+    return setupMessage("setupError", error.message);
+  }
+  busy = true;
+  $("setupScan").disabled = true;
+  $("setupScan").textContent = "Vérification…";
+  try {
+    await connectSheets(shared);
+  } finally {
+    busy = false;
+    $("setupScan").disabled = false;
+    $("setupScan").textContent = "Scanner le QR code d'un proche";
   }
 }
 
@@ -985,6 +1043,7 @@ function renderSettings() {
     ? "Partagée avec vos proches et Gemini. La cave du téléphone est gardée à part : revenez-y à tout moment."
     : "Seulement sur cet appareil. Avec Google Sheets, la cave est partagée entre téléphones et pilotable avec Gemini.";
   $("sourceSetup").hidden = !sheets;
+  $("shareBtn").hidden = !(sheets && isNative());
   const version = document.querySelector('meta[name="pikrat-version"]');
   $("versionText").textContent = `Pi-Krat ${version ? version.content : "(installation locale)"}`;
   $("alertsZone").hidden = !(LOCAL && isNative());
@@ -1211,6 +1270,9 @@ $("setupBack").addEventListener("click", () => useSource("local"));
 $("copyNo").addEventListener("click", load);
 $("emptySheets").addEventListener("click", () => useSource("sheets"));  // feuille déjà configurée : on la reprend
 $("sourceSetup").addEventListener("click", startSheetsSetup);
+$("shareBtn").addEventListener("click", showShare);
+$("shareClose").addEventListener("click", () => { $("shareView").hidden = true; $("shareQr").replaceChildren(); });
+$("setupScan").addEventListener("click", scanShare);
 for (const button of document.querySelectorAll("#sourceChoice button")) {
   button.addEventListener("click", () => { if (button.dataset.source !== store.kind) useSource(button.dataset.source); });
 }

@@ -370,3 +370,11 @@ button.breakdown-row[aria-pressed="true"] { background: var(--sel); }
 .setup-back { display: block; margin: 14px auto 0; }
 .copy-offer { margin-top: 10px; font-size: 14px; line-height: 1.5; }
 .copy-offer p { color: var(--muted); margin-bottom: 18px; }
+
+/* Partage de la cave par QR code (APK) */
+.share-view { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; align-items: center; gap: 16px;
+  padding: max(24px, env(safe-area-inset-top)) 20px 24px; overflow-y: auto; background: var(--bg); text-align: center; }
+.share-view[hidden] { display: none; }
+.share-qr { width: min(92vw, 440px); padding: 12px; border-radius: 12px; background: #fff; }
+.share-qr svg { display: block; width: 100%; height: auto; fill: #000; stroke: none; }
+.setup-scan { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
