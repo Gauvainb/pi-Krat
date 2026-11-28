@@ -3,7 +3,8 @@
 //   tabs() -> [titres]          values(titre) -> [[cellules]]
 //   addTab(titre)               writeHeader(titre, [textes])
 //   writeCells(titre, [[ligne, colonne, valeur]])   appendRow(titre, [valeurs])   deleteRow(titre, ligne)
-//   writeAll(titre, [[cellules]])  : remplace tout l'onglet en une écriture (import)
+//   importRows(titre, [[ligne, colonne, valeur]], [lignes])   replaceAll(titre, [lignes], hauteur, largeur)
+//     (import : une seule écriture, comme pikrat/sheets.py)
 import * as cellar from "./cellar.js";
 
 const MAX_MOVEMENTS = 500;
@@ -197,31 +198,31 @@ export class CellarService {
       };
       let added = 0;
       let updated = 0;
-      let result;
       if (mode === "replace") {
-        result = [values[0], ...wines.map(lineOf)];
+        const width = Math.max(sheet.width, ...values.map((line) => line.length));
+        await this.sheet.replaceAll(cellar.TAB, [values[0], ...wines.map(lineOf)], values.length, width);
         added = wines.length;
       } else {
+        // Seules les cellules « Bouteilles » des vins existants et les nouvelles lignes sont écrites :
+        // les autres lignes (lignes à vérifier, formules, colonnes perso) ne sont pas réécrites.
         const blocked = wines.find((w) => sheet.problems.some((p) => p.wineId === cellar.idOf(w)));
         if (blocked) throw new Refused(`« ${blocked.name} » figure sur une ligne à vérifier : corrigez-la d'abord.`);
-        result = values.map((line) => [...line]);
         const rows = new Map(sheet.rows.map((r) => [cellar.idOf(r.wine), r]));
+        const cells = [];
+        const fresh = [];
         for (const wine of wines) {
           const row = rows.get(cellar.idOf(wine));
           if (row) {
             const total = row.wine.bottles + wine.bottles;
             if (total > cellar.MAX_BOTTLES) throw new Refused(`« ${wine.name} » dépasserait ${cellar.MAX_BOTTLES} bouteilles.`);
-            const line = result[row.number - 1];
-            while (line.length <= sheet.columns.bottles) line.push("");
-            line[sheet.columns.bottles] = total;
-            updated += 1;
+            cells.push([row.number, sheet.columns.bottles, total]);
           } else {
-            result.push(lineOf(wine));
-            added += 1;
+            fresh.push(lineOf(wine));
           }
         }
+        await this.sheet.importRows(cellar.TAB, cells, fresh);
+        [added, updated] = [fresh.length, cells.length];
       }
-      await this.sheet.writeAll(cellar.TAB, result);
       this.movements.clear(); // les « Annuler » en attente ne correspondent plus à rien
       return { added, updated, bottles: wines.reduce((sum, w) => sum + w.bottles, 0) };
     });

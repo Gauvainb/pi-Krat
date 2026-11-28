@@ -7,6 +7,9 @@
     "allowMixedContent": false
   },
   "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
     "LocalNotifications": {
       "smallIcon": "ic_stat_pikrat",
       "iconColor": "#8e2a3c"

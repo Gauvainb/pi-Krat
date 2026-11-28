@@ -359,3 +359,12 @@ button.breakdown-row[aria-pressed="true"] { background: var(--sel); }
 .settings-switch input:checked { background: var(--wine); }
 .settings-switch input:checked::after { transform: translateX(20px); background: var(--on-wine); }
 .settings-switch input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* Source de la cave (APK) */
+.btn-link { color: var(--gold); font-size: 13px; padding: 8px 4px; text-decoration: underline; text-underline-offset: 3px; }
+#sourceZone { margin-bottom: 26px; }
+#sourceZone .segmented { margin-top: 0; }
+#sourceChoice button[aria-checked="true"] { color: var(--gold); font-weight: 500; background: var(--sel); }
+.setup-back { display: block; margin: 14px auto 0; }
+.copy-offer { margin-top: 10px; font-size: 14px; line-height: 1.5; }
+.copy-offer p { color: var(--muted); margin-bottom: 18px; }
