@@ -37,8 +37,9 @@ sans l'appli.**
   Pas besoin d'ouvrir l'appli pour noter une bouteille débouchée à table.
 - **À deux sur la même cave.** Un QR code suffit pour que votre conjoint ou un proche partage la même
   cave sur son téléphone, sans compte à créer. Les modifications de l'un apparaissent chez l'autre.
-- **Aucun compte, aucune collecte.** Pas d'inscription, pas de publicité, pas de statistiques
-  d'usage envoyées. L'appli ne parle qu'à Google Sheets, et seulement si vous l'avez choisi.
+- **Aucun compte, rien de collecté par Pi-Krat.** Pas d'inscription, pas de publicité, pas de
+  statistiques d'usage : Pi-Krat n'a aucun serveur qui recevrait vos données. Le détail, y compris
+  ce que font Google et Android, est dans [Confidentialité](#confidentialité).
 - **Le tableau reste lisible par un humain.** Une ligne par vin, des colonnes en français : vous
   pouvez corriger, trier ou imprimer la cave directement dans Sheets, Pi-Krat s'y retrouve.
 - **Libre et auto-hébergeable.** Le code est ouvert. À la maison, une [édition serveur](#installation-à-la-maison)
@@ -295,6 +296,67 @@ partage `share.js`).
 - Quota de l'API Sheets : 60 lectures par minute pour le compte de service (un mouvement en coûte deux).
 - « Annuler » ne porte que sur la dernière série de clics de l'appareil, pendant 10 secondes.
 - Appli Android avec Google Sheets : il faut du réseau pour lire et modifier la cave.
+
+## Confidentialité
+
+*Dernière mise à jour : 29 novembre 2026.*
+
+Pi-Krat n'a pas de serveur central : ni l'auteur ni personne d'autre ne reçoit votre cave, votre
+nom ou votre adresse e-mail. Pas de compte, pas de publicité, pas de statistiques d'usage, pas de
+traceur. Voici, pour chaque cas, ce qui est enregistré, où, et ce qui sort de l'appareil.
+
+### Appli Android, cave « Sur ce téléphone »
+
+| Donnée | Où elle est | Ce qui en est fait |
+|---|---|---|
+| Vos vins (nom, type, région, millésime, cépages, garde, nombre de bouteilles) | Fichier privé de l'appli, sur le téléphone | Rien ne sort du téléphone, sauf par la sauvegarde Android (ci-dessous) ou si vous l'exportez. |
+| Réglages (thème, notifications, écran en cours, tuto vu) | Stockage privé de l'appli | Restent sur le téléphone. |
+
+### Appli Android, cave « Google Sheets »
+
+| Donnée | Où elle est | Ce qui en est fait |
+|---|---|---|
+| Vos vins | Dans **votre** Google Sheets | L'appli les lit et les écrit directement chez Google (`sheets.googleapis.com`), sans intermédiaire. |
+| Clé du compte de service et adresse de la feuille | Fichier privé de l'appli | Servent à obtenir un jeton d'accès auprès de Google (`oauth2.googleapis.com`). La clé ne quitte le téléphone que par le QR code de partage, si vous le montrez. Elle est exclue de la sauvegarde Android. |
+
+Les données sont alors traitées par Google selon les conditions de votre compte Google et de votre
+projet Google Cloud ([règles de confidentialité de Google](https://policies.google.com/privacy)).
+
+### Appli Android : ce qui vaut dans les deux cas
+
+- **Caméra** : utilisée seulement pour scanner le QR code de partage. L'image est analysée sur le
+  téléphone et n'est ni enregistrée ni envoyée. Le scanner s'appuie sur la bibliothèque ML Kit de
+  Google, qui envoie à Google des **informations techniques** (modèle et version d'Android du
+  téléphone, version de l'appli, temps de traitement, codes d'erreur) pour ses diagnostics, jamais
+  l'image ni le contenu du QR code. Détail : [divulgation des données de ML Kit](https://developers.google.com/ml-kit/android-data-disclosure).
+- **Notifications** : calculées et affichées par le téléphone lui-même (aucun service de
+  notification en ligne).
+- **Sauvegarde Android** : si elle est activée sur votre téléphone, Android peut inclure la cave
+  « Sur ce téléphone » et les réglages dans votre sauvegarde Google (chiffrée). La clé Google Sheets
+  en est exclue.
+- **Export** : le fichier part uniquement là où vous choisissez de l'envoyer (menu Partager d'Android).
+- **Polices et images** sont incluses dans l'appli : aucune requête vers un service tiers à l'affichage.
+
+### Installation à la maison (serveur)
+
+| Donnée | Où elle est | Ce qui en est fait |
+|---|---|---|
+| Vos vins | Dans votre Google Sheets | Lus et écrits par votre serveur via l'API Google Sheets. |
+| Clé du compte de service, adresse de la feuille | Sur votre serveur (`secrets/` ou volume `/data`), lisibles par le seul compte de l'appli | Servent à joindre Google. |
+| Journaux | Sortie du conteneur Docker, sur votre serveur | Adresse IP de l'appareil, page demandée et code de réponse, comme tout serveur web. Rien n'est envoyé ailleurs. |
+| Alertes de garde (optionnel) | Votre Home Assistant | Une fois par jour au plus, pour les vins à boire : nom, millésime, type, nombre de bouteilles et fin de garde, envoyés au webhook que vous avez configuré. L'état des alertes déjà envoyées reste dans `/data/alerts.json`. |
+
+### Gemini
+
+Si vous faites modifier la cave par Gemini, c'est entre vous et Google : Pi-Krat n'intervient pas
+et ne reçoit rien. Ce sont les [règles de confidentialité des applis Gemini](https://support.google.com/gemini/answer/13594961?hl=fr) qui s'appliquent.
+
+### Vos droits
+
+Tout est chez vous : pour supprimer vos données, désinstallez l'appli (cave « Sur ce téléphone »),
+supprimez la feuille Google, et supprimez la clé du compte de service dans la console Google Cloud.
+Pi-Krat ne détient aucune donnée qu'il pourrait vous communiquer, corriger ou effacer à votre place.
+Question ou signalement : ouvrez une [issue sur GitHub](https://github.com/Gauvainb/pi-Krat/issues).
 
 ## Licence
 
