@@ -131,7 +131,8 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 const typeColor = (type) => `var(--t-${SLUGS[type] || "autre"})`;
 const isAlert = (w) => w.alert && w.alert.status !== "ok";
 
-async function load() {
+// `quiet` : relecture automatique ; en cas d'échec, l'écran reste tel quel (réseau faible à la cave).
+async function load(quiet = false) {
   const sequence = ++loadSequence;
   loadStarted = Date.now();
   try {
@@ -148,7 +149,7 @@ async function load() {
     render();
     scheduleAlerts();
   } catch (error) {
-    if (sequence !== loadSequence) return;
+    if (sequence !== loadSequence || (quiet && data)) return;
     if (error.payload && error.payload.state === "setup") showSetup();
     else showError(error.payload);
   }
@@ -1196,7 +1197,7 @@ document.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") { closeModal(); toggleBreakdown(false); toggleCellar(false); }
 });
-$("syncBtn").addEventListener("click", load);
+$("syncBtn").addEventListener("click", () => load());
 $("cellarBtn").addEventListener("click", () => toggleCellar(true));
 $("cellarModal").addEventListener("click", (event) => {
   if (event.target === $("cellarModal") || event.target.closest("[data-close-cellar]")) toggleCellar(false);
@@ -1266,8 +1267,16 @@ const refresh = () => { if (!document.hidden && $("viewSetup").hidden && Date.no
 document.addEventListener("visibilitychange", refresh);
 window.addEventListener("focus", refresh);
 setInterval(() => { if (data) $("syncTime").textContent = ago(syncedAt); }, 30000);
+// Modifications de l'autre téléphone (ou de Gemini) visibles sans appuyer sur Synchro : relecture
+// toutes les 15 s tant que l'appli est à l'écran, sauf pendant une saisie, l'assistant ou le partage.
+// Sources Google Sheets et serveur seulement (bouton Synchro visible).
+const POLL = 15000;
+setInterval(() => {
+  const busy = $("modal").classList.contains("open") || !$("viewSetup").hidden || !$("shareView").hidden;
+  if (data && !busy && !document.hidden && !$("syncBtn").hidden && Date.now() - loadStarted >= POLL - 1000) load(true);
+}, POLL);
 $("setupBack").addEventListener("click", () => useSource("local"));
-$("copyNo").addEventListener("click", load);
+$("copyNo").addEventListener("click", () => load());
 $("emptySheets").addEventListener("click", () => useSource("sheets"));  // feuille déjà configurée : on la reprend
 $("sourceSetup").addEventListener("click", startSheetsSetup);
 $("shareBtn").addEventListener("click", showShare);
