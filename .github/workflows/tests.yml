@@ -1,10 +1,10 @@
-# Tests à chaque PR et à chaque push sur develop / main. Doit passer avant toute fusion.
+# Tests à chaque PR et à chaque push sur main. Doit passer avant toute fusion.
 name: tests
 
 on:
   pull_request:
   push:
-    branches: [develop, main]
+    branches: [main]
 
 permissions:
   contents: read

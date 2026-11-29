@@ -1,4 +1,4 @@
-# Construit l'APK à chaque PR et à chaque push sur develop / main qui touche l'interface ou l'appli
+# Construit l'APK à chaque PR et à chaque push sur main qui touche l'interface ou l'appli
 # Android : app-release.apk (à installer / publier) et app-debug.apk (tests sur l'émulateur seulement,
 # débogable). Téléchargeables dans les artefacts du run.
 name: apk
@@ -7,7 +7,7 @@ on:
   pull_request:
     paths: ["app/**", "pikrat/static/**", ".github/workflows/apk.yml"]
   push:
-    branches: [develop, main]
+    branches: [main]
     paths: ["app/**", "pikrat/static/**", ".github/workflows/apk.yml"]
 
 permissions:
