@@ -23,6 +23,31 @@ Dans les deux cas, avec Google Sheets, Gemini peut modifier la cave depuis un t�
   <img src="docs/repartition.png" width="300" alt="Répartition des bouteilles par type, région et millésime">
 </p>
 
+## Pourquoi Pi-Krat ?
+
+Les applis de cave à vin se ressemblent : un inventaire, des millésimes, des statistiques. Pi-Krat
+fait tout ça, mais part d'une autre idée : **votre cave vous appartient, et elle doit rester utilisable
+sans l'appli.**
+
+- **Vos données restent chez vous.** La cave vit dans votre propre Google Sheets, ou seulement sur
+  votre téléphone. Pas de serveur d'éditeur, pas d'abonnement qui garde vos bouteilles en otage : si
+  Pi-Krat disparaît demain, il vous reste un tableau que vous ouvrez partout, et un export JSON.
+- **Gérez votre cave à la voix.** Comme la cave est un Google Sheets, Gemini peut la modifier depuis
+  votre téléphone : « j'ai ouvert le Chablis 2013 », « ajoute 6 bouteilles de Saint-Joseph 2020 ».
+  Pas besoin d'ouvrir l'appli pour noter une bouteille débouchée à table.
+- **À deux sur la même cave.** Un QR code suffit pour que votre conjoint ou un proche partage la même
+  cave sur son téléphone, sans compte à créer. Les modifications de l'un apparaissent chez l'autre.
+- **Aucun compte, aucune collecte.** Pas d'inscription, pas de publicité, pas de statistiques
+  d'usage envoyées. L'appli ne parle qu'à Google Sheets, et seulement si vous l'avez choisi.
+- **Le tableau reste lisible par un humain.** Une ligne par vin, des colonnes en français : vous
+  pouvez corriger, trier ou imprimer la cave directement dans Sheets, Pi-Krat s'y retrouve.
+- **Libre et auto-hébergeable.** Le code est ouvert. À la maison, une [édition serveur](#installation-à-la-maison)
+  tourne sur votre réseau et prévient Home Assistant quand un vin arrive en fin de garde.
+
+**Ce que Pi-Krat ne fait pas (encore)** : pas de reconnaissance d'étiquette par photo, pas de notes
+de dégustation partagées, pas de cotes ni de prix du marché, pas de version iPhone. Si c'est
+l'essentiel pour vous, d'autres applis le font très bien.
+
 ## Fonctionnalités
 
 - **Stock en un geste** : `−` / `+` sur chaque vin. « Annuler » (10 s) défait toute la série de clics
