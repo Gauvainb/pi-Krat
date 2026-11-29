@@ -328,7 +328,8 @@ projet Google Cloud ([règles de confidentialité de Google](https://policies.go
   téléphone et n'est ni enregistrée ni envoyée. Le scanner s'appuie sur la bibliothèque ML Kit de
   Google, qui envoie à Google des **informations techniques** (modèle et version d'Android du
   téléphone, version de l'appli, temps de traitement, codes d'erreur) pour ses diagnostics, jamais
-  l'image ni le contenu du QR code. Détail : [divulgation des données de ML Kit](https://developers.google.com/ml-kit/android-data-disclosure).
+  l'image ni le contenu du QR code. Détail : [divulgation des données de ML Kit](https://developers.google.com/ml-kit/android-data-disclosure)
+  et [scanner de codes-barres ML Kit sur Android](https://developers.google.com/ml-kit/vision/barcode-scanning/android).
 - **Notifications** : calculées et affichées par le téléphone lui-même (aucun service de
   notification en ligne).
 - **Sauvegarde Android** : si elle est activée sur votre téléphone, Android peut inclure la cave
@@ -350,6 +351,19 @@ projet Google Cloud ([règles de confidentialité de Google](https://policies.go
 
 Si vous faites modifier la cave par Gemini, c'est entre vous et Google : Pi-Krat n'intervient pas
 et ne reçoit rien. Ce sont les [règles de confidentialité des applis Gemini](https://support.google.com/gemini/answer/13594961?hl=fr) qui s'appliquent.
+
+### Fiche « Sécurité des données » (Google Play)
+
+Déclaration prévue pour la fiche Play Store de l'appli Android, tirée des sections ci-dessus :
+
+| Question du formulaire | Réponse |
+|---|---|
+| Données collectées | **Infos et performances de l'appli › Diagnostics**, par la bibliothèque ML Kit du scanner de QR (modèle et version d'Android du téléphone, version de l'appli, temps de traitement, codes d'erreur). Finalité : analyses et diagnostics de Google pour ML Kit. **Vos vins** : envoyés seulement à votre propre Google Sheets si vous choisissez cette source, à déclarer par prudence en *Activité dans les applis › Autre contenu généré par l'utilisateur*, finalité « Fonctionnement de l'appli ». |
+| Données partagées avec des tiers | Aucune. |
+| Chiffrement en transit | Oui (HTTPS pour Google Sheets et ML Kit). |
+| Suppression des données | Oui, par l'utilisateur : désinstaller l'appli, supprimer sa feuille Google (voir ci-dessous). |
+| Collecte facultative | ML Kit : seulement quand on scanne un QR code. Google Sheets : seulement si on choisit cette source. |
+| Données de localisation, contacts, identifiants, photos | Aucune. |
 
 ### Vos droits
 
