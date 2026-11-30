@@ -6,6 +6,7 @@ import { serverStore } from "./store-server.js";
 import { browserStorage, fileStorage, localStore, sheetsStore } from "./store-local.js";
 import { GoogleSheet, SetupError, checkKey, explain, sheetId as parseSheetId } from "./google.js";
 import { isNative, plugin } from "./native.js";
+import { readLabel } from "./etiquette.js";
 import { notification, planAlerts } from "./alerts.js";
 import { decodeShare, encodeShare } from "./share.js";
 
@@ -967,6 +968,8 @@ function openModal(wine = null) {
   $("submitBtn").textContent = wine ? "Enregistrer" : "Ajouter";
   $("formError").hidden = true;
   $("deleteZone").hidden = !wine;
+  $("labelZone").hidden = Boolean(wine) || !(LOCAL && isNative());
+  $("labelHint").textContent = "";
   $("deleteBtn").hidden = false;
   $("deleteConfirm").hidden = true;
   updatePreview();
@@ -976,6 +979,58 @@ function openModal(wine = null) {
 }
 
 function closeModal() { $("modal").classList.remove("open"); }
+
+// GAU-18/19/20 : photo de l'étiquette (recadrable), texte lu sur le téléphone (ML Kit), champs pré-remplis.
+let aocTable = null;
+
+async function scanLabel() {
+  const button = $("labelBtn");
+  if (button.disabled) return;
+  button.disabled = true;
+  $("labelHint").textContent = "";
+  try {
+    const photo = await (await plugin("Camera")).takePhoto({
+      quality: 85, targetWidth: 2000, targetHeight: 2000, correctOrientation: true, editable: "in-app", saveToGallery: false,
+    });
+    button.textContent = "Lecture de l'étiquette…";
+    const { data: image } = await (await plugin("Filesystem")).readFile({ path: photo.uri });
+    const ocr = await (await plugin("CapacitorPluginMlKitTextRecognition")).detectText({ base64Image: image, rotation: 0 });
+    aocTable = aocTable || await (await fetch("aoc.json")).json();
+    fillFromLabel(readLabel(ocr.blocks || [], aocTable, GRAPES));
+  } catch (error) {
+    const message = String(error.message || error);
+    if (!/cancel/i.test(message)) {
+      // Premier usage : le modèle de lecture est téléchargé par les services Google Play.
+      $("labelHint").textContent = /download|télécharg/i.test(message)
+        ? "Le module de lecture se télécharge (services Google Play). Réessayez dans une minute, en Wi-Fi."
+        : `Lecture impossible : ${message}`;
+    }
+  } finally {
+    button.disabled = false;
+    button.textContent = "📷 Lire l'étiquette";
+  }
+}
+
+function fillFromLabel(found) {
+  const form = $("wineForm").elements;
+  const filled = [];
+  for (const [field, label] of [["name", "nom"], ["region", "région"], ["year", "millésime"]]) {
+    if (found[field]) { form[field].value = found[field]; filled.push(label); }
+  }
+  if (found.type) {
+    for (const radio of document.querySelectorAll("#typePicker input")) radio.checked = radio.value === found.type;
+    filled.push("type");
+  }
+  if (found.grapes.length) {
+    for (const g of found.grapes) if (!grapes.some((chosen) => fold(chosen) === fold(g))) grapes.push(g);
+    renderGrapes();
+    filled.push(found.grapes.length > 1 ? "cépages" : "cépage");
+  }
+  updatePreview();
+  $("labelHint").textContent = filled.length
+    ? `Lu sur l'étiquette : ${filled.join(", ")}${found.appellation ? ` (${found.appellation})` : ""}. Vérifiez avant d'ajouter.`
+    : "Rien de reconnu sur cette photo. Essayez plus près, bien à plat, sans reflet.";
+}
 
 const seenOf = (wine) => Object.fromEntries(FIELDS.map((f) => [f, wine[f]]));
 
@@ -1225,6 +1280,7 @@ $("setupForm").addEventListener("submit", finishSetup);
 $("setupKey").addEventListener("change", readSetupKey);
 $("setupCopy").addEventListener("click", copySetupEmail);
 $("deleteBtn").addEventListener("click", askDelete);
+$("labelBtn").addEventListener("click", scanLabel);
 setupCombo($("f-region"), $("regionList"), {
   source: () => uniqueSorted([...REGIONS, ...(data ? data.wines.map((w) => w.region) : [])]),
   pick: (value) => { $("f-region").value = value; },

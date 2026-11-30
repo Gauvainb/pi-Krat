@@ -389,3 +389,8 @@ button.breakdown-row[aria-pressed="true"] { background: var(--sel); }
 .tuto-dots { display: flex; gap: 8px; }
 .tuto-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); opacity: 0.3; transition: opacity 0.2s, width 0.2s; }
 .tuto-dots span.on { width: 22px; border-radius: 4px; opacity: 1; }
+
+/* GAU-18/19 : photo de l'étiquette dans le formulaire d'ajout (APK). */
+.label-zone { margin-bottom: 18px; }
+.label-btn { width: 100%; color: var(--text); }
+.label-zone .modal-sub:empty { display: none; }

@@ -197,6 +197,10 @@
         <button type="button" class="icon-btn raised modal-close" data-close aria-label="Fermer">✕</button>
       </div>
       <form id="wineForm" autocomplete="off">
+        <div class="label-zone" id="labelZone" hidden>
+          <button type="button" class="btn-secondary raised label-btn" id="labelBtn">📷 Lire l'étiquette</button>
+          <p class="modal-sub" id="labelHint" role="status"></p>
+        </div>
         <div class="form-group">
           <label class="form-label" for="f-name">Nom / Cuvée</label>
           <input id="f-name" name="name" class="form-input" maxlength="200" placeholder="Ex : Château Chasse-Spleen" required>
