@@ -8,6 +8,7 @@ import { GoogleSheet, SetupError, checkKey, explain, sheetId as parseSheetId } f
 import { isNative, plugin } from "./native.js";
 import { notification, planAlerts } from "./alerts.js";
 import { decodeShare, encodeShare } from "./share.js";
+import { PLATS, pairingsFor, winesFor } from "./accords.js";
 
 // Deux éditions : l'installation locale (la feuille via le serveur) et l'appli (APK, ou aperçu dans un
 // navigateur), où chacun choisit sa source : « Sur ce téléphone » ou son propre « Google Sheets ».
@@ -173,7 +174,7 @@ function showError(payload) {
       : `Impossible de joindre la feuille Google Sheets « ${sheetName} ». Veuillez vérifier la connexion ou les autorisations.`;
   $("errorLast").textContent = syncedAt ? `Dernière synchronisation réussie : ${ago(syncedAt)}`
     : payload && payload.detail ? `Détail : ${payload.detail}` : "";
-  for (const id of ["statsCard", "breakdownBtn", "cellarBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
+  for (const id of ["statsCard", "breakdownBtn", "accordsBtn", "cellarBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
   toggleBreakdown(false);
   $("viewEmpty").classList.remove("active");
   $("viewSetup").hidden = true;
@@ -213,7 +214,7 @@ function showSetup() {
     document.querySelector("#viewSetup > .state-desc").textContent =
       "Votre cave vivra dans un Google Sheets qui vous appartient, partageable avec vos proches et pilotable avec Gemini. Quatre étapes, une seule fois.";
   }
-  for (const id of ["errorBanner", "statsCard", "breakdownBtn", "cellarBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
+  for (const id of ["errorBanner", "statsCard", "breakdownBtn", "accordsBtn", "cellarBtn", "historyBar", "viewList", "fabAdd"]) $(id).hidden = true;
   $("viewEmpty").classList.remove("active");
   $("viewError").classList.remove("active");
   $("viewSetup").hidden = false;
@@ -468,8 +469,10 @@ function render() {
   $("viewList").hidden = empty;
   $("statsCard").hidden = empty;
   $("breakdownBtn").hidden = empty;
+  $("accordsBtn").hidden = empty;
   $("cellarBtn").hidden = false;
-  if (empty) toggleBreakdown(false);
+  if (empty) { toggleBreakdown(false); toggleAccords(false); }
+  else if (!$("accords").hidden) renderAccords();
   $("fabAdd").hidden = empty;
   renderHistory(empty);
 
@@ -641,6 +644,66 @@ function renderBreakdown(total) {
 function toggleBreakdown(open) {
   $("breakdown").hidden = !open;
   document.body.style.overflow = open ? "hidden" : "";
+}
+
+// --- GAU-43 : accords mets-vins. Par vin (plats proposés) ou par plat (bouteilles de la cave). ---
+let accordsTab = "wine";
+let accordsWine = null;   // id du vin choisi
+let accordsDish = null;   // plat choisi
+
+const wineLabel = (w) => {
+  const same = data.wines.filter((o) => o.name === w.name && o.year === w.year);
+  return `${w.name} ${w.year}` + (same.length > 1 ? ` (${w.type})` : "");
+};
+
+function toggleAccords(open, wine = null) {
+  if (open) {
+    toggleBreakdown(false);
+    if (wine) { accordsTab = "wine"; accordsWine = wine.id; }
+    renderAccords();
+  }
+  $("accords").hidden = !open;
+  document.body.style.overflow = open ? "hidden" : "";
+}
+
+function accordsRow(main, side, onClick = null) {
+  const row = el(onClick ? "button" : "div", "accords-row");
+  if (onClick) { row.type = "button"; row.addEventListener("click", onClick); }
+  row.append(el("span", "accords-main", main), el("span", "accords-side", side));
+  return row;
+}
+
+function renderAccords() {
+  for (const tab of document.querySelectorAll("[data-accords-tab]")) tab.setAttribute("aria-selected", tab.dataset.accordsTab === accordsTab);
+  const input = $("accordsInput");
+  const body = $("accordsBody");
+  let note = "";
+  let rows = [];
+  if (accordsTab === "wine") {
+    input.placeholder = "Choisir un vin de la cave";
+    input.setAttribute("aria-label", "Vin de la cave");
+    const wine = data.wines.find((w) => w.id === accordsWine);
+    input.value = wine ? wineLabel(wine) : "";
+    if (wine) {
+      const found = pairingsFor(wine);
+      note = `D'après ${found.reason}${found.description ? ` : ${found.description}` : ""}.`;
+      rows = found.plats.map((p) => accordsRow(p, PLATS[p]));
+    } else note = "Choisissez un vin pour voir les plats qui l'accompagnent.";
+  } else {
+    input.placeholder = "Quel plat ? (ex : côte de bœuf)";
+    input.setAttribute("aria-label", "Plat");
+    input.value = accordsDish || "";
+    if (accordsDish) {
+      const found = winesFor(accordsDish, data.wines);
+      note = found.length ? `${plural(found.length, "vin")} de la cave avec ${accordsDish.toLowerCase()} :`
+        : `Aucun vin de la cave ne va avec ${accordsDish.toLowerCase()}.`;
+      rows = found.map(({ wine, why }) => accordsRow(`${wineLabel(wine)} · ${plural(wine.bottles, "bouteille")}`,
+        (isAlert(wine) ? "à boire · " : "") + `d'après ${why}`, () => { toggleAccords(false); openModal(wine); }));
+    } else note = "Choisissez un plat pour voir quelles bouteilles ouvrir.";
+  }
+  $("accordsNote").textContent = note;
+  body.replaceChildren(...rows);
+  body.hidden = rows.length === 0;
 }
 
 function renderProblems() {
@@ -967,6 +1030,7 @@ function openModal(wine = null) {
   $("submitBtn").textContent = wine ? "Enregistrer" : "Ajouter";
   $("formError").hidden = true;
   $("deleteZone").hidden = !wine;
+  $("pairBtn").hidden = !wine;
   $("deleteBtn").hidden = false;
   $("deleteConfirm").hidden = true;
   updatePreview();
@@ -1195,7 +1259,7 @@ document.addEventListener("click", (event) => {
   else undo();
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") { closeModal(); toggleBreakdown(false); toggleCellar(false); }
+  if (event.key === "Escape") { closeModal(); toggleBreakdown(false); toggleAccords(false); toggleCellar(false); }
 });
 $("syncBtn").addEventListener("click", () => load());
 $("cellarBtn").addEventListener("click", () => toggleCellar(true));
@@ -1212,6 +1276,23 @@ if (isNative()) $("importFile").removeAttribute("accept");
 $("importZone").hidden = $("emptyImport").hidden = !store.importCave;
 $("emptyImport").addEventListener("click", () => { toggleCellar(true); $("importFile").click(); });
 $("breakdownBtn").addEventListener("click", () => toggleBreakdown(true));
+$("accordsBtn").addEventListener("click", () => toggleAccords(true));
+document.querySelector("[data-close-accords]").addEventListener("click", () => toggleAccords(false));
+for (const tab of document.querySelectorAll("[data-accords-tab]")) {
+  tab.addEventListener("click", () => { accordsTab = tab.dataset.accordsTab; renderAccords(); });
+}
+setupCombo($("accordsInput"), $("accordsList"), {
+  source: () => (accordsTab === "wine"
+    ? data.wines.filter((w) => w.bottles > 0).map(wineLabel).sort((a, b) => a.localeCompare(b, "fr"))
+    : Object.keys(PLATS).sort((a, b) => a.localeCompare(b, "fr"))),
+  pick: (value) => {
+    if (accordsTab === "wine") accordsWine = (data.wines.find((w) => wineLabel(w) === value) || {}).id ?? null;
+    else accordsDish = value;
+    renderAccords();
+    $("accordsInput").blur();
+  },
+});
+$("pairBtn").addEventListener("click", () => { const wine = editing; closeModal(); toggleAccords(true, wine); });
 document.querySelector("[data-close-breakdown]").addEventListener("click", () => toggleBreakdown(false));
 for (const step of document.querySelectorAll("[data-step]")) {
   step.addEventListener("click", () => {
