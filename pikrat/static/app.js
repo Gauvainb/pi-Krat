@@ -969,6 +969,7 @@ function openModal(wine = null) {
   $("formError").hidden = true;
   $("deleteZone").hidden = !wine;
   $("labelZone").hidden = Boolean(wine) || !(LOCAL && isNative());
+  $("labelRaw").hidden = true;
   $("labelHint").textContent = "";
   $("deleteBtn").hidden = false;
   $("deleteConfirm").hidden = true;
@@ -988,6 +989,7 @@ async function scanLabel() {
   if (button.disabled) return;
   button.disabled = true;
   $("labelHint").textContent = "";
+  $("labelRaw").hidden = true;
   try {
     const photo = await (await plugin("Camera")).takePhoto({
       quality: 85, targetWidth: 2000, targetHeight: 2000, correctOrientation: true, editable: "in-app", saveToGallery: false,
@@ -995,6 +997,10 @@ async function scanLabel() {
     button.textContent = "Lecture de l'étiquette…";
     const { data: image } = await (await plugin("Filesystem")).readFile({ path: photo.uri });
     const ocr = await (await plugin("CapacitorPluginMlKitTextRecognition")).detectText({ base64Image: image, rotation: 0 });
+    // Texte brut, ligne par ligne avec sa hauteur : distingue une mauvaise lecture d'une mauvaise analyse.
+    $("labelRawText").textContent = (ocr.blocks || []).flatMap((b) => b.lines || []).map((l) =>
+      `${l.boundingBox ? l.boundingBox.bottom - l.boundingBox.top : "?"} | ${l.text}`).join("\n") || "(aucun texte)";
+    $("labelRaw").hidden = false;
     aocTable = aocTable || await (await fetch("aoc.json")).json();
     fillFromLabel(readLabel(ocr.blocks || [], aocTable, GRAPES));
   } catch (error) {
