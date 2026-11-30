@@ -72,7 +72,10 @@ function estate(all, a, year) {
   const skip = (l) => NOISE.test(norm(l.text)) || (a && norm(l.text).trim() === norm(a.appellation.split(" ou ")[0]).trim())
     || (year && l.text.replace(/\D/g, "") === year) || l.text.replace(/[^\p{L}]/gu, "").length < 3;
   const named = all.find((l) => ESTATE.test(norm(l.text)) && !skip(l));
-  const biggest = [...all].filter((l) => !skip(l)).sort((x, y) => y.height - x.height)[0];
+  // Sans « Domaine… », la plus grande ligne, seulement si elle ressemble à un nom : une écriture
+  // manuscrite mal lue donne des bouts de mot (« rançeis », « Blig ») qu'il vaut mieux ne pas proposer.
+  const plausible = (l) => /^\p{Lu}/u.test(l.text) && l.text.replace(/[^\p{L}]/gu, "").length >= 6;
+  const biggest = [...all].filter((l) => !skip(l) && plausible(l)).sort((x, y) => y.height - x.height)[0];
   const line = named || biggest;
   if (!line) return "";
   // Étiquettes souvent en capitales : « DOMAINE DU PÈRE » -> « Domaine du Père ».

@@ -56,3 +56,11 @@ test("rien de reconnu : champs vides, la plus grande ligne sert de nom", () => {
   const r = read(["La Cuvée des Amis", 40], ["Vin de France", 12]);
   assert.deepEqual(r, { name: "La Cuvée des Amis", year: "", region: "", type: "", grapes: [], appellation: "" });
 });
+
+test("écriture manuscrite mal lue (Bléger, Cœur d'assemblage) : pas de nom inventé", () => {
+  // Sortie réelle de ML Kit sur l'étiquette « ALSACE / Cœur d'assemblage / François Bléger » (30/11/2026).
+  const r = read(["ALSACE", 40], ["rançeis", 116], ["Blig", 116]);
+  assert.equal(r.appellation, "Alsace ou Vin d'Alsace");
+  assert.equal(r.region, "Alsace");
+  assert.equal(r.name, "Alsace");
+});
