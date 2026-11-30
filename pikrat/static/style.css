@@ -389,3 +389,13 @@ button.breakdown-row[aria-pressed="true"] { background: var(--sel); }
 .tuto-dots { display: flex; gap: 8px; }
 .tuto-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); opacity: 0.3; transition: opacity 0.2s, width 0.2s; }
 .tuto-dots span.on { width: 22px; border-radius: 4px; opacity: 1; }
+
+/* GAU-43 : accords mets-vins. */
+.accords-search { margin-top: 22px; }
+#accordsNote { margin-top: 16px; text-align: left; }
+.accords-row { display: flex; align-items: baseline; gap: 12px; padding: 13px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
+.accords-row:last-child { border-bottom: 0; }
+button.accords-row { width: 100%; text-align: left; color: inherit; }
+.accords-main { flex: 1; min-width: 0; }
+.accords-side { font-size: 11px; color: var(--muted); text-align: right; }
+.pair-btn { width: 100%; margin-top: 14px; color: var(--text); }

@@ -24,6 +24,9 @@
         <button type="button" class="icon-btn raised" id="breakdownBtn" aria-label="Répartition des bouteilles" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>
         </button>
+        <button type="button" class="icon-btn raised" id="accordsBtn" aria-label="Accords mets-vins" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2 1.5-3 4-3 7v3h3"/></svg>
+        </button>
         <button type="button" class="icon-btn raised" id="cellarBtn" aria-label="Paramètres" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         </button>
@@ -186,6 +189,29 @@
     </div>
   </section>
 
+  <section class="breakdown-view" id="accords" role="dialog" aria-modal="true" aria-labelledby="accordsTitle" hidden>
+    <div class="breakdown-inner">
+      <header class="header">
+        <button type="button" class="icon-btn raised" data-close-accords aria-label="Retour">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <h2 class="brand brand-sm" id="accordsTitle">Accords</h2>
+        <span class="icon-spacer"></span>
+      </header>
+      <div class="segmented" id="accordsTabs" role="tablist">
+        <button type="button" role="tab" data-accords-tab="wine">Par vin</button>
+        <button type="button" role="tab" data-accords-tab="dish">Par plat</button>
+      </div>
+      <div class="combo accords-search">
+        <input id="accordsInput" class="form-input" maxlength="120" autocomplete="off"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="accordsList">
+        <ul class="combo-list" id="accordsList" role="listbox" hidden></ul>
+      </div>
+      <p class="region-note" id="accordsNote" aria-live="polite"></p>
+      <div class="breakdown-list" id="accordsBody" hidden></div>
+    </div>
+  </section>
+
   <div class="modal-backdrop" id="modal">
     <div class="modal-sheet" id="modalSheet" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <div class="modal-handle"></div>
@@ -251,6 +277,7 @@
           <button type="button" class="btn-secondary raised" data-close>Annuler</button>
           <button type="submit" class="btn-primary" id="submitBtn"></button>
         </div>
+        <button type="button" class="btn-secondary raised pair-btn" id="pairBtn" hidden>🍽 Que manger avec ?</button>
         <div class="delete-zone" id="deleteZone" hidden>
           <button type="button" class="btn-link-danger" id="deleteBtn">Supprimer ce vin</button>
           <div class="delete-confirm" id="deleteConfirm" role="alertdialog" aria-labelledby="deleteText" hidden>
