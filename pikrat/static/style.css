@@ -392,7 +392,9 @@ button.breakdown-row[aria-pressed="true"] { background: var(--sel); }
 
 /* GAU-43 : accords mets-vins. */
 .accords-search { margin-top: 22px; }
-.accords-gout { margin-top: 12px; }
+.accords-gout { margin-top: 18px; }
+.accords-gout .region-note { margin: 0 0 6px 4px; text-align: left; }
+.accords-gout .segmented { margin-top: 0; }
 #accordsNote { margin-top: 16px; text-align: left; }
 .accords-row { display: flex; align-items: baseline; gap: 12px; padding: 13px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
 .accords-row:last-child { border-bottom: 0; }
