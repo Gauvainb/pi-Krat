@@ -1,5 +1,5 @@
 // GAU-43 : accords mets-vins, hors ligne. Base écrite à la main, relue par l'utilisateur.
-// Un vin tranquille trouve ses plats par son cépage, puis sa région (clé de regions.js), puis son type.
+// Un vin tranquille trouve ses plats par son cépage et sa région (clé de regions.js) en alternance, puis son type.
 // Bulles, moelleux, rosés… : le style prime, donc type et région en alternance, le cépage ne compte pas.
 import { fold } from "./cellar.js";
 import { regionOf } from "./regions.js";
@@ -127,7 +127,7 @@ export const CEPAGES = {
   "Pinot noir": ["cerise, framboise, sous-bois",
     ["Bœuf bourguignon", "Œufs en meurette", "Coq au vin", "Magret de canard", "Pigeon rôti", "Pavé de saumon grillé", "Brie de Meaux", "Pot-au-feu"]],
   "Gamay": ["fruits rouges croquants, léger",
-    ["Saucisson sec", "Terrine de campagne", "Andouillette de Troyes", "Hachis parmentier", "Pot-au-feu", "Saint-Nectaire"]],
+    ["Saucisson sec", "Terrine de campagne", "Coq au vin", "Andouillette de Troyes", "Hachis parmentier", "Pot-au-feu", "Saint-Nectaire"]],
   "Cabernet franc": ["framboise, poivron, graphite",
     ["Rillettes", "Poulet rôti", "Rôti de porc aux pruneaux", "Lapin aux pruneaux", "Gigot d'agneau rôti", "Steak tartare", "Confit de canard"]],
   "Cabernet sauvignon": ["cassis, cèdre, tanins fermes",
@@ -171,8 +171,8 @@ export const REGIONS = {
   "alsace": ["Choucroute garnie", "Baeckeoffe", "Tarte flambée", "Munster", "Kouglof", "Bredele"],
   "champagne": ["Gougères", "Huîtres", "Chaource", "Langres", "Andouillette de Troyes", "Saumon fumé"],
   "lorraine": ["Quiche lorraine", "Bouchées à la reine", "Tarte aux mirabelles", "Truite aux amandes"],
-  "bourgogne": ["Bœuf bourguignon", "Œufs en meurette", "Escargots de Bourgogne", "Jambon persillé", "Époisses", "Coq au vin"],
-  "beaujolais": ["Saucisson sec", "Andouillette de Troyes", "Quenelles de brochet sauce Nantua", "Coq au vin", "Saint-Marcellin"],
+  "bourgogne": ["Bœuf bourguignon", "Escargots de Bourgogne", "Jambon persillé", "Époisses"],
+  "beaujolais": ["Saucisson sec", "Andouillette de Troyes", "Quenelles de brochet sauce Nantua", "Saint-Marcellin"],
   "jura": ["Poulet au vin jaune", "Comté affiné", "Saucisse de Morteau aux lentilles", "Mont d'Or chaud", "Morbier"],
   "savoie": ["Fondue savoyarde", "Raclette", "Tartiflette", "Diots savoyards", "Filets de perche", "Reblochon"],
   "bugey": ["Poularde de Bresse", "Quenelles de brochet sauce Nantua", "Fondue savoyarde", "Filets de perche"],
@@ -243,6 +243,17 @@ const regionPlats = (region, type) => (REGIONS[region.key] || []).filter((p) => 
 // pas avec un coq au vin, un rosé de mourvèdre pas avec une daube. Hors de ce cas, le cépage est ignoré.
 const RED = new Set(Object.keys(CEPAGES).slice(Object.keys(CEPAGES).indexOf("Pinot noir")));
 const grapePlats = (grape, type) => (RED.has(grape) ? type === "Rouge" : type === "Blanc") ? CEPAGES[grape][1] : [];
+// Rouges légers (cépage partout, ou cépage dans ces régions) : ils vont aussi avec un poisson.
+const LEGERS = { "Gamay": null, "Poulsard": null, "Cinsault": null, "Sciaccarellu": null,
+  "Pinot noir": ["alsace", "loire", "jura", "savoie", "bugey", "lorraine", "champagne"] };
+const POISSONS_ROUGE = ["Pavé de saumon grillé", "Thon mi-cuit"];
+const lightPlats = (grapes, region, type) => type === "Rouge" && grapes.some((g) => g in LEGERS
+  && (!LEGERS[g] || LEGERS[g].includes(region.key))) ? POISSONS_ROUGE : [];
+const alternate = (lists) => {
+  const out = [];
+  for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (l[i]) out.push(l[i]);
+  return out;
+};
 
 /** Cépages de la base trouvés dans la cellule « Cépage » (plusieurs, séparés par des virgules). */
 export function grapesOf(text) {
@@ -255,18 +266,18 @@ export function grapesOf(text) {
   return found;
 }
 
-/** Plats pour un vin : cépage, région puis type (vin tranquille) ou type et région alternés (autres) ; au plus deux par famille tant que possible. */
+/** Plats pour un vin : cépage et région alternés puis type (vin tranquille), type et région alternés (autres) ; au plus deux par famille tant que possible. */
 export function pairingsFor(wine, count = 6) {
   const grapes = grapesOf(wine.grape).filter((g) => grapePlats(g, wine.type).length);
   const region = regionOf(wine.region || "");
-  const lists = grapes.map((g) => grapePlats(g, wine.type));
-  // Plusieurs cépages : on les alterne (assemblage).
-  const byGrape = [];
-  for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (l[i]) byGrape.push(l[i]);
+  // Plusieurs cépages : on les alterne (assemblage), puis on alterne avec la région.
+  const byGrape = alternate(grapes.map((g) => grapePlats(g, wine.type)));
+  const local = regionPlats(region, wine.type);
   const type = TYPES[wine.type] || TYPES.Autre;
   const still = wine.type === "Rouge" || wine.type === "Blanc";
-  const pool = [...new Set(still ? [...byGrape, ...regionPlats(region, wine.type), ...type[1]]
-    : type[1].flatMap((p, i) => [p, regionPlats(region, wine.type)[i]]).concat(regionPlats(region, wine.type)).filter(Boolean))];
+  const ordered = still ? [...alternate([byGrape, local]), ...type[1]] : alternate([type[1], local]);
+  ordered.splice(2, 0, ...lightPlats(grapes, region, wine.type));
+  const pool = [...new Set(ordered)];
   const picked = [];
   const perFamily = new Map();
   for (const pass of [2, Infinity]) {
@@ -277,8 +288,8 @@ export function pairingsFor(wine, count = 6) {
       perFamily.set(PLATS[p], (perFamily.get(PLATS[p]) || 0) + 1);
     }
   }
-  const reason = grapes.length ? grapes.join(", ")
-    : still && regionPlats(region, wine.type).length ? region.label : wine.type;
+  const reason = grapes.length ? grapes.join(", ") + (local.length ? ` (${region.label})` : "")
+    : still && local.length ? region.label : wine.type;
   const description = grapes.length ? grapes.map((g) => CEPAGES[g][0]).join(" · ") : type[0];
   return { plats: picked, reason, description };
 }
@@ -288,8 +299,10 @@ export function winesFor(plat, wines) {
   const scored = [];
   for (const wine of wines) {
     if (!wine.bottles) continue;
-    const grape = grapesOf(wine.grape).find((g) => grapePlats(g, wine.type).includes(plat));
     const region = regionOf(wine.region || "");
+    const grapes = grapesOf(wine.grape);
+    const grape = grapes.find((g) => grapePlats(g, wine.type).includes(plat))
+      ?? (lightPlats(grapes, region, wine.type).includes(plat) ? `${grapes.find((g) => g in LEGERS)}, rouge léger` : undefined);
     const why = grape ? grape
       : regionPlats(region, wine.type).includes(plat) ? region.label
         : (TYPES[wine.type] || TYPES.Autre)[1].includes(plat) ? wine.type : null;

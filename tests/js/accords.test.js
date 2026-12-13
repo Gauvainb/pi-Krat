@@ -24,7 +24,7 @@ test("cépages reconnus dans la saisie libre, synonymes compris", () => {
 
 test("un vin : cépage d'abord, puis région, puis type ; 6 plats variés", () => {
   const chablis = pairingsFor({ name: "Chablis", type: "Blanc", region: "Bourgogne", grape: "Chardonnay" });
-  assert.equal(chablis.reason, "Chardonnay");
+  assert.equal(chablis.reason, "Chardonnay (Bourgogne)");
   assert.equal(chablis.plats.length, 6);
   assert.equal(chablis.plats[0], "Saint-Jacques snackées");
   const families = chablis.plats.map((p) => PLATS[p]);
@@ -40,6 +40,13 @@ test("un vin : cépage d'abord, puis région, puis type ; 6 plats variés", () =
   const moelleux = pairingsFor({ name: "Vouvray", type: "Moelleux / liquoreux", region: "Loire", grape: "Chenin" });
   assert.ok(moelleux.plats.includes("Tarte Tatin") && moelleux.plats.includes("Foie gras mi-cuit"));
   assert.ok(!moelleux.plats.includes("Sandre au beurre blanc"));
+
+  // Le cépage ne suffit pas : la région compte, et un pinot noir d'Alsace (léger) va avec un poisson.
+  const alsace = pairingsFor({ name: "Pinot noir", type: "Rouge", region: "Alsace", grape: "Pinot noir" });
+  assert.ok(alsace.plats.includes("Choucroute garnie") && alsace.plats.includes("Thon mi-cuit"), alsace.plats.join());
+  const bourgogne = pairingsFor({ name: "Pommard", type: "Rouge", region: "Bourgogne", grape: "Pinot noir" });
+  assert.ok(!bourgogne.plats.includes("Thon mi-cuit"), bourgogne.plats.join());
+  assert.equal(winesFor("Thon mi-cuit", [{ name: "Pinot noir", type: "Rouge", region: "Alsace", grape: "Pinot noir", bottles: 1 }])[0]?.why, "Pinot noir, rouge léger");
 
   // Le style prime sur le cépage : pas de coq au vin avec un champagne de pinot noir.
   const champagne = pairingsFor({ name: "Blanc de noirs", type: "Champagne", region: "Champagne", grape: "Pinot noir" });
