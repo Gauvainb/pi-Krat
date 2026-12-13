@@ -1,220 +1,19 @@
-// GAU-43 : accords mets-vins, hors ligne. Base écrite à la main, relue par l'utilisateur.
-// Un vin tranquille trouve ses plats par son cépage et sa région (clé de regions.js) en alternance, puis son type.
-// Bulles, moelleux, rosés… : le style prime, donc type et région en alternance, le cépage ne compte pas.
+// GAU-44 : accords mets-vins hors ligne. Chaque vin a un profil (corps, tanins, acidité, sucre, bulles,
+// arômes, stade de garde), chaque plat aussi ; des règles de sommelier les comparent. La région n'est
+// qu'un petit bonus. Données dans accords-base.js.
 import { fold } from "./cellar.js";
 import { regionOf } from "./regions.js";
+import { AROMES, APPELLATIONS, CEPAGES_REGION, DEFAUTS, PROFILS, STYLES, TERROIRS, VINS } from "./accords-base.js";
 
-/** Plat -> famille. */
-export const PLATS = {
-  // Entrées, apéritif, charcuterie
-  "Gougères": "entrée", "Huîtres": "poisson", "Plateau de fruits de mer": "poisson", "Saumon fumé": "poisson",
-  "Foie gras mi-cuit": "entrée", "Terrine de campagne": "entrée", "Jambon persillé": "entrée", "Rillettes": "entrée",
-  "Quiche lorraine": "entrée", "Tarte flambée": "entrée", "Escargots de Bourgogne": "entrée", "Œufs en meurette": "entrée",
-  "Asperges sauce mousseline": "entrée", "Salade niçoise": "entrée", "Salade de chèvre chaud": "entrée",
-  "Tapenade et anchoïade": "entrée", "Charcuterie corse": "entrée", "Saucisson sec": "entrée",
-  "Bouchées à la reine": "entrée", "Velouté de potimarron": "entrée", "Tarte à l'oignon": "entrée",
-  "Pâté en croûte": "entrée", "Gaspacho": "entrée", "Carpaccio de bœuf": "entrée", "Melon au jambon de Bayonne": "entrée",
-  "Accras de morue": "poisson", "Pissaladière": "entrée", "Nems": "entrée",
-  // Poissons et fruits de mer
-  "Moules marinières": "poisson", "Bouillabaisse": "poisson", "Sole meunière": "poisson", "Saint-Jacques snackées": "poisson",
-  "Bar grillé au fenouil": "poisson", "Dorade royale au four": "poisson", "Saumon à l'oseille": "poisson",
-  "Pavé de saumon grillé": "poisson", "Truite aux amandes": "poisson", "Sandre au beurre blanc": "poisson",
-  "Filets de perche": "poisson", "Lotte à l'armoricaine": "poisson", "Homard grillé": "poisson",
-  "Langoustines rôties": "poisson", "Crevettes à l'ail": "poisson", "Calamars à la plancha": "poisson",
-  "Brandade de morue": "poisson", "Aïoli provençal": "poisson", "Thon mi-cuit": "poisson", "Choucroute de la mer": "poisson",
-  "Raie au beurre noisette": "poisson", "Sardines grillées": "poisson", "Paella": "poisson", "Sushis et sashimis": "poisson",
-  "Ceviche": "poisson", "Cabillaud sauce vierge": "poisson", "Bourride sétoise": "poisson", "Tielle sétoise": "poisson",
-  "Quenelles de brochet sauce Nantua": "poisson",
-  // Volailles et viandes blanches
-  "Poulet rôti": "viande blanche", "Poulet à la crème et aux morilles": "viande blanche", "Poulet au vin jaune": "viande blanche",
-  "Poularde de Bresse": "viande blanche", "Coq au riesling": "viande blanche", "Coq au vin": "viande blanche",
-  "Poulet basquaise": "viande blanche", "Blanquette de veau": "viande blanche", "Côte de veau aux girolles": "viande blanche",
-  "Ris de veau aux morilles": "viande blanche", "Axoa de veau": "viande blanche", "Rôti de porc aux pruneaux": "viande blanche",
-  "Filet mignon à la moutarde": "viande blanche", "Travers de porc caramélisés": "viande blanche",
-  "Choucroute garnie": "viande blanche", "Andouillette de Troyes": "viande blanche", "Jambon braisé": "viande blanche",
-  "Saucisse de Morteau aux lentilles": "viande blanche", "Saucisse de Toulouse": "viande blanche",
-  "Diots savoyards": "viande blanche", "Lapin à la moutarde": "viande blanche", "Lapin aux pruneaux": "viande blanche",
-  "Pintade aux choux": "viande blanche", "Dinde aux marrons": "viande blanche", "Baeckeoffe": "viande blanche",
-  "Porc au caramel": "viande blanche", "Tajine de poulet au citron": "viande blanche", "Poulet tikka masala": "viande blanche",
-  "Canard laqué": "viande blanche", "Pad thaï": "viande blanche",
-  // Viandes rouges, canard et gibier
-  "Côte de bœuf grillée": "viande rouge", "Entrecôte bordelaise": "viande rouge", "Tournedos Rossini": "viande rouge",
-  "Bœuf bourguignon": "viande rouge", "Daube provençale": "viande rouge", "Pot-au-feu": "viande rouge",
-  "Steak frites": "viande rouge", "Steak tartare": "viande rouge", "Hachis parmentier": "viande rouge",
-  "Carbonnade flamande": "viande rouge", "Joue de bœuf au vin rouge": "viande rouge", "Burger maison": "viande rouge",
-  "Lasagnes à la bolognaise": "viande rouge", "Chili con carne": "viande rouge", "Moussaka": "viande rouge",
-  "Gigot d'agneau rôti": "viande rouge", "Souris d'agneau confite": "viande rouge", "Navarin d'agneau": "viande rouge",
-  "Carré d'agneau en croûte d'herbes": "viande rouge", "Tajine d'agneau aux pruneaux": "viande rouge",
-  "Couscous royal": "viande rouge", "Merguez et grillades": "viande rouge", "Magret de canard": "viande rouge",
-  "Canard à l'orange": "viande rouge", "Confit de canard": "viande rouge", "Cassoulet": "viande rouge", "Garbure": "viande rouge",
-  "Aligot et saucisse": "viande rouge", "Rognons à la moutarde": "viande rouge", "Pigeon rôti": "viande rouge",
-  "Perdreau rôti": "viande rouge", "Civet de lièvre": "viande rouge", "Chevreuil sauce grand veneur": "viande rouge",
-  "Sanglier en civet": "viande rouge",
-  // Plats végétariens, montagne et d'ailleurs
-  "Risotto aux champignons": "végétarien", "Poêlée de cèpes": "végétarien", "Brouillade de truffes": "végétarien",
-  "Gratin dauphinois": "végétarien", "Ratatouille": "végétarien", "Tian de légumes": "végétarien",
-  "Pizza margherita": "végétarien", "Pâtes au pesto": "végétarien", "Curry de légumes": "végétarien",
-  "Quiche aux poireaux": "végétarien", "Œufs cocotte": "végétarien", "Fondue savoyarde": "végétarien",
-  "Raclette": "végétarien", "Tartiflette": "végétarien", "Croziflette": "végétarien",
-  // Fromages
-  "Comté affiné": "fromage", "Beaufort": "fromage", "Munster": "fromage", "Époisses": "fromage", "Brie de Meaux": "fromage",
-  "Camembert": "fromage", "Chaource": "fromage", "Langres": "fromage", "Roquefort": "fromage", "Bleu d'Auvergne": "fromage",
-  "Fourme d'Ambert": "fromage", "Crottin de Chavignol": "fromage", "Sainte-Maure de Touraine": "fromage",
-  "Selles-sur-Cher": "fromage", "Ossau-Iraty": "fromage", "Mimolette vieille": "fromage", "Reblochon": "fromage",
-  "Tomme de Savoie": "fromage", "Mont d'Or chaud": "fromage", "Morbier": "fromage", "Saint-Nectaire": "fromage",
-  "Cantal entre-deux": "fromage", "Parmesan": "fromage", "Banon": "fromage", "Brocciu": "fromage", "Pélardon": "fromage",
-  "Picodon": "fromage", "Rocamadour": "fromage", "Saint-Marcellin": "fromage", "Maroilles": "fromage",
-  // Desserts
-  "Tarte Tatin": "dessert", "Tarte aux fraises": "dessert", "Tarte au citron meringuée": "dessert",
-  "Tarte aux mirabelles": "dessert", "Fondant au chocolat": "dessert", "Mousse au chocolat": "dessert",
-  "Forêt-noire": "dessert", "Crème brûlée": "dessert", "Kouglof": "dessert", "Bredele": "dessert",
-  "Galette des rois": "dessert", "Clafoutis aux cerises": "dessert", "Salade de fruits rouges": "dessert",
-  "Crumble aux fruits rouges": "dessert", "Poire Belle-Hélène": "dessert", "Macarons": "dessert",
-  "Nougat glacé": "dessert", "Tiramisu": "dessert", "Pêches pochées": "dessert", "Crêpes Suzette": "dessert",
-  "Cannelés": "dessert",
-};
+/** Plat -> famille (liste affichée dans l'appli). */
+export const PLATS = Object.fromEntries(Object.entries(PROFILS).map(([name, p]) => [name, p.family]));
 
-/** Cépage (nom de la liste de l'appli) -> arômes typiques et plats. */
-export const CEPAGES = {
-  // Blancs
-  "Chardonnay": ["beurre, noisette, fruits blancs ; minéral à Chablis, boisé en Côte de Beaune",
-    ["Saint-Jacques snackées", "Poulet à la crème et aux morilles", "Sole meunière", "Homard grillé", "Gougères", "Comté affiné"]],
-  "Sauvignon": ["agrumes, buis, fruit de la passion, pierre à fusil",
-    ["Crottin de Chavignol", "Huîtres", "Salade de chèvre chaud", "Saumon à l'oseille", "Ceviche", "Asperges sauce mousseline", "Nems"]],
-  "Chenin": ["coing, pomme, miel, tilleul ; du sec au moelleux",
-    ["Sandre au beurre blanc", "Rillettes", "Blanquette de veau", "Sainte-Maure de Touraine", "Tarte Tatin", "Porc au caramel", "Foie gras mi-cuit"]],
-  "Riesling": ["citron, fleurs blanches, minéral ; notes pétrolées avec l'âge",
-    ["Choucroute garnie", "Coq au riesling", "Truite aux amandes", "Choucroute de la mer", "Sushis et sashimis", "Pad thaï"]],
-  "Gewurztraminer": ["litchi, rose, épices douces",
-    ["Munster", "Foie gras mi-cuit", "Poulet tikka masala", "Canard laqué", "Maroilles", "Kouglof"]],
-  "Pinot gris": ["fruits jaunes, fumé, miel",
-    ["Foie gras mi-cuit", "Poularde de Bresse", "Baeckeoffe", "Tarte à l'oignon", "Ris de veau aux morilles", "Pâté en croûte"]],
-  "Pinot blanc": ["fruits blancs, frais et rond",
-    ["Tarte flambée", "Quiche lorraine", "Bouchées à la reine", "Asperges sauce mousseline", "Filets de perche", "Filet mignon à la moutarde"]],
-  "Sylvaner": ["frais, végétal, léger",
-    ["Tarte flambée", "Choucroute de la mer", "Huîtres", "Quiche aux poireaux", "Filets de perche"]],
-  "Muscat": ["raisin frais, fleurs ; sec en Alsace, doux en vin doux naturel",
-    ["Asperges sauce mousseline", "Melon au jambon de Bayonne", "Tarte au citron meringuée", "Nougat glacé", "Pêches pochées", "Poire Belle-Hélène"]],
-  "Viognier": ["abricot, pêche, violette",
-    ["Langoustines rôties", "Saint-Jacques snackées", "Tajine de poulet au citron", "Curry de légumes", "Picodon", "Velouté de potimarron"]],
-  "Marsanne": ["noisette, fruits secs, miel",
-    ["Homard grillé", "Poulet à la crème et aux morilles", "Lotte à l'armoricaine", "Ris de veau aux morilles", "Comté affiné", "Côte de veau aux girolles", "Quenelles de brochet sauce Nantua"]],
-  "Roussanne": ["fleurs, poire, cire, miel",
-    ["Homard grillé", "Bar grillé au fenouil", "Poularde de Bresse", "Lotte à l'armoricaine", "Beaufort"]],
-  "Sémillon": ["agrumes confits, cire, miel ; liquoreux à Sauternes",
-    ["Foie gras mi-cuit", "Roquefort", "Tarte Tatin", "Poularde de Bresse", "Bar grillé au fenouil", "Crêpes Suzette"]],
-  "Melon de Bourgogne": ["iodé, citron, vif (Muscadet)",
-    ["Huîtres", "Moules marinières", "Plateau de fruits de mer", "Crevettes à l'ail", "Sandre au beurre blanc", "Raie au beurre noisette"]],
-  "Savagnin": ["noix, curry, épices (vin jaune)",
-    ["Poulet au vin jaune", "Comté affiné", "Ris de veau aux morilles", "Curry de légumes", "Truite aux amandes", "Risotto aux champignons"]],
-  "Vermentino": ["agrumes, herbes, amande",
-    ["Bouillabaisse", "Aïoli provençal", "Calamars à la plancha", "Bar grillé au fenouil", "Salade niçoise", "Pâtes au pesto"]],
-  "Aligoté": ["citron, pomme verte, vif",
-    ["Escargots de Bourgogne", "Gougères", "Jambon persillé", "Huîtres", "Œufs cocotte", "Lapin à la moutarde"]],
-  "Gros manseng": ["fruits exotiques, agrumes, frais",
-    ["Poulet basquaise", "Ossau-Iraty", "Garbure", "Crevettes à l'ail", "Tarte Tatin"]],
-  "Petit manseng": ["ananas, mangue, miel ; souvent moelleux (Jurançon)",
-    ["Foie gras mi-cuit", "Ossau-Iraty", "Tarte Tatin", "Roquefort", "Canard à l'orange"]],
-  "Picpoul": ["citron, iodé, vif",
-    ["Huîtres", "Tielle sétoise", "Bourride sétoise", "Moules marinières", "Calamars à la plancha", "Cabillaud sauce vierge"]],
-  "Jacquère": ["léger, floral, minéral (Savoie)",
-    ["Fondue savoyarde", "Raclette", "Tartiflette", "Filets de perche", "Croziflette"]],
-  "Altesse": ["amande, bergamote, miel (Roussette)",
-    ["Filets de perche", "Reblochon", "Fondue savoyarde", "Truite aux amandes", "Beaufort"]],
-  "Chasselas": ["léger, tilleul, fruits blancs",
-    ["Fondue savoyarde", "Raclette", "Filets de perche", "Crottin de Chavignol"]],
-  // Rouges
-  "Pinot noir": ["cerise, framboise, sous-bois",
-    ["Bœuf bourguignon", "Œufs en meurette", "Coq au vin", "Magret de canard", "Pigeon rôti", "Pavé de saumon grillé", "Brie de Meaux", "Pot-au-feu"]],
-  "Gamay": ["fruits rouges croquants, léger",
-    ["Saucisson sec", "Terrine de campagne", "Coq au vin", "Andouillette de Troyes", "Hachis parmentier", "Pot-au-feu", "Saint-Nectaire"]],
-  "Cabernet franc": ["framboise, poivron, graphite",
-    ["Rillettes", "Poulet rôti", "Rôti de porc aux pruneaux", "Lapin aux pruneaux", "Gigot d'agneau rôti", "Steak tartare", "Confit de canard"]],
-  "Cabernet sauvignon": ["cassis, cèdre, tanins fermes",
-    ["Entrecôte bordelaise", "Gigot d'agneau rôti", "Carré d'agneau en croûte d'herbes", "Côte de bœuf grillée", "Mimolette vieille", "Rognons à la moutarde"]],
-  "Merlot": ["prune, fruits noirs, rond",
-    ["Magret de canard", "Tournedos Rossini", "Poêlée de cèpes", "Lasagnes à la bolognaise", "Dinde aux marrons", "Cantal entre-deux", "Lapin aux pruneaux"]],
-  "Syrah": ["poivre, violette, olive noire",
-    ["Côte de bœuf grillée", "Souris d'agneau confite", "Chevreuil sauce grand veneur", "Merguez et grillades", "Chili con carne", "Daube provençale"]],
-  "Grenache": ["fruits mûrs, garrigue, épices",
-    ["Daube provençale", "Tajine d'agneau aux pruneaux", "Couscous royal", "Gigot d'agneau rôti", "Moussaka", "Ratatouille"]],
-  "Mourvèdre": ["fruits noirs, cuir, garrigue",
-    ["Daube provençale", "Sanglier en civet", "Civet de lièvre", "Carré d'agneau en croûte d'herbes", "Joue de bœuf au vin rouge", "Navarin d'agneau"]],
-  "Carignan": ["fruits noirs, épices, rustique",
-    ["Cassoulet", "Merguez et grillades", "Chili con carne", "Couscous royal", "Saucisson sec", "Travers de porc caramélisés"]],
-  "Cinsault": ["fruits rouges, léger, souple",
-    ["Ratatouille", "Salade niçoise", "Tian de légumes", "Paella", "Pissaladière", "Thon mi-cuit"]],
-  "Côt (Malbec)": ["fruits noirs, violette, tanins denses",
-    ["Confit de canard", "Cassoulet", "Poêlée de cèpes", "Brouillade de truffes", "Côte de bœuf grillée", "Rocamadour", "Sanglier en civet"]],
-  "Tannat": ["fruits noirs, tanins puissants",
-    ["Cassoulet", "Garbure", "Confit de canard", "Magret de canard", "Axoa de veau", "Ossau-Iraty"]],
-  "Nielluccio": ["cerise, maquis, épices",
-    ["Charcuterie corse", "Sanglier en civet", "Gigot d'agneau rôti", "Brocciu"]],
-  "Sciaccarellu": ["fruits rouges, poivre, léger",
-    ["Charcuterie corse", "Calamars à la plancha", "Brocciu", "Pigeon rôti"]],
-  "Mondeuse": ["fruits noirs, poivre, violette",
-    ["Diots savoyards", "Raclette", "Civet de lièvre", "Tomme de Savoie", "Perdreau rôti"]],
-  "Poulsard": ["fruits rouges, léger, pâle",
-    ["Saucisse de Morteau aux lentilles", "Terrine de campagne", "Poulet rôti", "Morbier", "Jambon braisé"]],
-  "Trousseau": ["fruits rouges, épices, plus charpenté",
-    ["Saucisse de Morteau aux lentilles", "Magret de canard", "Morbier", "Mont d'Or chaud", "Pintade aux choux"]],
-  "Négrette": ["violette, réglisse, fruits rouges",
-    ["Saucisse de Toulouse", "Cassoulet", "Lapin aux pruneaux", "Magret de canard"]],
-  "Fer servadou": ["cassis, poivron, rustique",
-    ["Aligot et saucisse", "Côte de bœuf grillée", "Saucisson sec", "Cantal entre-deux"]],
-  "Pinot meunier": ["fruits rouges, rond (Champagne)",
-    ["Gougères", "Chaource", "Saumon fumé", "Langres", "Camembert"]],
-};
+/** Goûts proposés (un seul choix, retenu sur l'appareil). */
+export const GOUTS = { "sec": "Sec", "demi-sec": "Demi-sec", "doux": "Liquoreux" };  // « doux » = moelleux ou liquoreux
 
-/** Région (clé de regions.js) -> plats du terroir. */
-export const REGIONS = {
-  "alsace": ["Choucroute garnie", "Baeckeoffe", "Tarte flambée", "Munster", "Kouglof", "Bredele"],
-  "champagne": ["Gougères", "Huîtres", "Chaource", "Langres", "Andouillette de Troyes", "Saumon fumé"],
-  "lorraine": ["Quiche lorraine", "Bouchées à la reine", "Tarte aux mirabelles", "Truite aux amandes"],
-  "bourgogne": ["Bœuf bourguignon", "Escargots de Bourgogne", "Jambon persillé", "Époisses"],
-  "beaujolais": ["Saucisson sec", "Andouillette de Troyes", "Quenelles de brochet sauce Nantua", "Saint-Marcellin"],
-  "jura": ["Poulet au vin jaune", "Comté affiné", "Saucisse de Morteau aux lentilles", "Mont d'Or chaud", "Morbier"],
-  "savoie": ["Fondue savoyarde", "Raclette", "Tartiflette", "Diots savoyards", "Filets de perche", "Reblochon"],
-  "bugey": ["Poularde de Bresse", "Quenelles de brochet sauce Nantua", "Fondue savoyarde", "Filets de perche"],
-  "rhone": ["Côte de bœuf grillée", "Gigot d'agneau rôti", "Civet de lièvre", "Picodon", "Saint-Marcellin", "Gratin dauphinois"],
-  "provence": ["Bouillabaisse", "Aïoli provençal", "Daube provençale", "Ratatouille", "Pissaladière", "Banon"],
-  "corse": ["Charcuterie corse", "Sanglier en civet", "Brocciu", "Calamars à la plancha"],
-  "languedoc": ["Cassoulet", "Bourride sétoise", "Tielle sétoise", "Brandade de morue", "Huîtres", "Pélardon"],
-  "roussillon": ["Tapenade et anchoïade", "Paella", "Sardines grillées", "Crème brûlée", "Fondant au chocolat", "Roquefort"],
-  "sud-ouest": ["Confit de canard", "Magret de canard", "Garbure", "Foie gras mi-cuit", "Poulet basquaise", "Ossau-Iraty"],
-  "bordeaux": ["Entrecôte bordelaise", "Gigot d'agneau rôti", "Poêlée de cèpes", "Tournedos Rossini", "Huîtres", "Cannelés"],
-  "loire": ["Rillettes", "Sandre au beurre blanc", "Crottin de Chavignol", "Selles-sur-Cher", "Tarte Tatin", "Moules marinières"],
-};
+// --- Profil d'un vin ---------------------------------------------------------------------------------
 
-/** Type (TYPES de cellar.js) -> description générique et plats, en dernier recours. */
-export const TYPES = {
-  "Blanc": ["frais et fruité, du plus vif au plus rond",
-    ["Sole meunière", "Poulet rôti", "Moules marinières", "Quiche lorraine", "Salade de chèvre chaud", "Dorade royale au four"]],
-  "Rouge": ["fruits rouges ou noirs, plus ou moins tannique",
-    ["Côte de bœuf grillée", "Bœuf bourguignon", "Steak frites", "Lasagnes à la bolognaise", "Pizza margherita", "Saint-Nectaire", "Carbonnade flamande"]],
-  "Rosé": ["fruits rouges frais, léger",
-    ["Salade niçoise", "Paella", "Merguez et grillades", "Pizza margherita", "Gaspacho", "Tajine de poulet au citron"]],
-  "Champagne": ["bulles fines, brioche, agrumes",
-    ["Gougères", "Huîtres", "Saumon fumé", "Sushis et sashimis", "Chaource", "Parmesan"]],
-  "Champagne rosé": ["bulles, fruits rouges",
-    ["Carpaccio de bœuf", "Saumon fumé", "Tarte aux fraises", "Salade de fruits rouges", "Macarons"]],
-  "Effervescent": ["bulles, fruits blancs, frais",
-    ["Gougères", "Accras de morue", "Nems", "Tarte flambée", "Huîtres", "Galette des rois"]],
-  "Effervescent rosé": ["bulles, fruits rouges",
-    ["Saucisson sec", "Tarte aux fraises", "Crumble aux fruits rouges", "Clafoutis aux cerises"]],
-  "Moelleux / liquoreux": ["miel, fruits confits, sucre",
-    ["Foie gras mi-cuit", "Roquefort", "Fourme d'Ambert", "Tarte Tatin", "Tarte au citron meringuée", "Bleu d'Auvergne"]],
-  "Orange": ["macération, épices, tanins légers",
-    ["Tajine d'agneau aux pruneaux", "Curry de légumes", "Comté affiné", "Mimolette vieille", "Couscous royal"]],
-  "Fortifié": ["sucré, fruits secs, cacao",
-    ["Fondant au chocolat", "Mousse au chocolat", "Forêt-noire", "Roquefort", "Tiramisu", "Nougat glacé"]],
-  "Autre": ["",
-    ["Pizza margherita", "Burger maison", "Raclette", "Hachis parmentier"]],
-};
-
-// --- Recherche --------------------------------------------------------------------------------------
-
-const key = (text) => fold(String(text).replace(/[-'’()]/g, " "));
+const key = (text) => fold(String(text).replace(/[-'’()]/g, " ")).replace(/\s+/g, " ").trim();
 // Autres noms courants (INAO, étiquettes, saisie libre) -> cépage de la base.
 const ALIASES = {
   "cabernet sauvignon": "Cabernet sauvignon", "cot": "Côt (Malbec)", "côt": "Côt (Malbec)", "malbec": "Côt (Malbec)",
@@ -225,35 +24,8 @@ const ALIASES = {
   "grenache noir": "Grenache", "savagnin blanc": "Savagnin", "naturé": "Savagnin", "roussette": "Altesse",
   "chenin blanc": "Chenin", "sauvignon blanc": "Sauvignon", "ploussard": "Poulsard", "niellucciu": "Nielluccio",
 };
-const BY_KEY = new Map([...Object.keys(CEPAGES).map((c) => [key(c), c]), ...Object.entries(ALIASES).map(([a, c]) => [key(a), c])]);
-
-// Les plats d'une région valent pour toutes ses couleurs : on ne garde que ceux qui vont avec le type
-// (pas d'huîtres avec un bordeaux rouge). Les listes par cépage et par type sont déjà propres à une couleur.
-const FAMILIES = {
-  "Blanc": ["entrée", "poisson", "viande blanche", "végétarien", "fromage"],
-  "Rouge": ["entrée", "viande blanche", "viande rouge", "végétarien", "fromage"],
-  "Rosé": ["entrée", "poisson", "viande blanche", "végétarien"],
-  "Orange": ["entrée", "poisson", "viande blanche", "végétarien", "fromage"],
-  "Moelleux / liquoreux": ["entrée", "fromage", "dessert"],
-  "Fortifié": ["entrée", "fromage", "dessert"],
-};
-const fitsType = (plat, type) => (FAMILIES[type] || ["entrée", "poisson", "viande blanche", "fromage", "dessert"]).includes(PLATS[plat]);
-const regionPlats = (region, type) => (REGIONS[region.key] || []).filter((p) => fitsType(p, type));
-// Les listes des cépages supposent un vin tranquille de leur couleur : un champagne de pinot noir ne se boit
-// pas avec un coq au vin, un rosé de mourvèdre pas avec une daube. Hors de ce cas, le cépage est ignoré.
-const RED = new Set(Object.keys(CEPAGES).slice(Object.keys(CEPAGES).indexOf("Pinot noir")));
-const grapePlats = (grape, type) => (RED.has(grape) ? type === "Rouge" : type === "Blanc") ? CEPAGES[grape][1] : [];
-// Rouges légers (cépage partout, ou cépage dans ces régions) : ils vont aussi avec un poisson.
-const LEGERS = { "Gamay": null, "Poulsard": null, "Cinsault": null, "Sciaccarellu": null,
-  "Pinot noir": ["alsace", "loire", "jura", "savoie", "bugey", "lorraine", "champagne"] };
-const POISSONS_ROUGE = ["Pavé de saumon grillé", "Thon mi-cuit"];
-const lightPlats = (grapes, region, type) => type === "Rouge" && grapes.some((g) => g in LEGERS
-  && (!LEGERS[g] || LEGERS[g].includes(region.key))) ? POISSONS_ROUGE : [];
-const alternate = (lists) => {
-  const out = [];
-  for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (l[i]) out.push(l[i]);
-  return out;
-};
+const BY_KEY = new Map([...Object.keys(VINS).map((c) => [key(c), c]), ...Object.entries(ALIASES).map(([a, c]) => [key(a), c])]);
+const REDS = new Set(Object.keys(VINS).filter((c) => VINS[c].t !== undefined));
 
 /** Cépages de la base trouvés dans la cellule « Cépage » (plusieurs, séparés par des virgules). */
 export function grapesOf(text) {
@@ -266,50 +38,287 @@ export function grapesOf(text) {
   return found;
 }
 
-/** Plats pour un vin : cépage et région alternés puis type (vin tranquille), type et région alternés (autres) ; au plus deux par famille tant que possible. */
-export function pairingsFor(wine, count = 6) {
-  const grapes = grapesOf(wine.grape).filter((g) => grapePlats(g, wine.type).length);
-  const region = regionOf(wine.region || "");
-  // Plusieurs cépages : on les alterne (assemblage), puis on alterne avec la région.
-  const byGrape = alternate(grapes.map((g) => grapePlats(g, wine.type)));
-  const local = regionPlats(region, wine.type);
-  const type = TYPES[wine.type] || TYPES.Autre;
-  const still = wine.type === "Rouge" || wine.type === "Blanc";
-  const ordered = still ? [...alternate([byGrape, local]), ...type[1]] : alternate([type[1], local]);
-  ordered.splice(2, 0, ...lightPlats(grapes, region, wine.type));
-  const pool = [...new Set(ordered)];
-  const picked = [];
-  const perFamily = new Map();
-  for (const pass of [2, Infinity]) {
-    for (const p of pool) {
-      if (picked.length === count) break;
-      if (picked.includes(p) || (perFamily.get(PLATS[p]) || 0) >= pass) continue;
-      picked.push(p);
-      perFamily.set(PLATS[p], (perFamily.get(PLATS[p]) || 0) + 1);
-    }
-  }
-  const reason = grapes.length ? grapes.join(", ") + (local.length ? ` (${region.label})` : "")
-    : still && local.length ? region.label : wine.type;
-  const description = grapes.length ? grapes.map((g) => CEPAGES[g][0]).join(" · ") : type[0];
-  return { plats: picked, reason, description };
+// Noms d'appellation, les plus longs d'abord (« Muscat de Rivesaltes » avant « Rivesaltes »).
+const APP_NAMES = APPELLATIONS.flatMap(([id, names, grapes]) => names.map((n) => ({ id, label: n, k: key(n), grapes })))
+  .sort((x, y) => y.k.length - x.k.length);
+const appellationOf = (wine) => {
+  const text = ` ${key(`${wine.name || ""} ${wine.region || ""}`)} `;
+  return APP_NAMES.find((a) => text.includes(` ${a.k} `)) ?? null;
+};
+
+const EFFERVESCENTS = new Set(["Champagne", "Champagne rosé", "Effervescent", "Effervescent rosé"]);
+/** Sucre lu dans le nom (null si rien). « Sec » sur un effervescent veut dire demi-sec. */
+function sugarOf(name, type) {
+  const t = ` ${key(name)} `;
+  if (/ (sgn|selection de grains nobles|grains nobles|liquoreux) /.test(t)) return 3;
+  if (/ (moelleux|doux|vt|vendanges tardives) /.test(t)) return 2;
+  if (/ (demi sec|tendre|extra dry) /.test(t)) return 1;
+  if (/ (brut nature|extra brut|brut) /.test(t)) return 0;
+  if (/ sec /.test(t)) return EFFERVESCENTS.has(type) ? 1 : 0;
+  return null;
 }
 
-/** Vins de la cave (en stock) qui vont avec un plat, les plus sûrs puis les prêts à boire d'abord. */
-export function winesFor(plat, wines) {
-  const scored = [];
+const resolve = (base, keys) => {
+  const variant = keys.map((k) => base.v?.[k]).find(Boolean);
+  return { ...base, ...variant };
+};
+const tags = (text) => (text || "").split(" ").filter(Boolean);
+
+/** Profil d'un vin de la cave. today : « AAAA-MM-JJ ». */
+export function profileOf(wine, today = new Date().toISOString().slice(0, 10)) {
+  const type = wine.type in STYLES || wine.type === "Rouge" || wine.type === "Blanc" ? wine.type : "Autre";
+  const app = appellationOf(wine);
+  const region = regionOf(wine.region || "");
+  const keys = [app?.id, region.key].filter(Boolean);
+  let grapes = grapesOf(wine.grape);
+  let inferred = false;
+  if (!grapes.length) {
+    grapes = app?.grapes[type] ?? CEPAGES_REGION[type]?.[region.key] ?? [];
+    inferred = grapes.length > 0;
+  }
+  const named = sugarOf(wine.name || "", type);
+  const still = type === "Rouge" || type === "Blanc";
+  // Rouge ou blanc tranquille : les cépages font le profil (couleur cohérente seulement).
+  const own = grapes.filter((g) => still && REDS.has(g) === (type === "Rouge")).map((g) => resolve(VINS[g], keys));
+  let p;
+  if (own.length) {
+    p = { c: Math.max(...own.map((x) => x.c)), t: Math.max(...own.map((x) => x.t || 0)),
+      a: Math.round(own.reduce((n, x) => n + x.a, 0) / own.length), s: Math.max(...own.map((x) => x.s || 0)),
+      ar: own.flatMap((x) => tags(x.ar)), g: own.map((x) => x.g).find(Boolean),
+      evo: own.flatMap((x) => tags(x.evo)), doux: own.find((x) => x.doux)?.doux };
+  } else {
+    const base = still ? DEFAUTS[type] : resolve(STYLES[type], keys);
+    const grape = grapes.map((g) => resolve(VINS[g], keys))[0];
+    p = { c: base.c, t: base.t || 0, a: base.a, s: base.s || 0, ar: tags(base.ar), g: base.g, evo: tags(base.evo), b: base.b };
+    if (grape) {
+      // Le cépage n'apporte que ses arômes de fruit ; garde et évolution s'il fait des moelleux.
+      p.ar.push(...tags(grape.ar).filter((x) => !["boise", "beurre", "cuir", "terreux"].includes(x)));
+      if (type === "Moelleux / liquoreux") {
+        const sweet = grape.doux ?? (grape.s >= 2 ? grape : null);
+        if (sweet) { p.g = sweet.g; p.evo = tags(sweet.evo); }
+        if (grape.s >= 2) p.s = Math.max(p.s, grape.s);
+      }
+      if (type === "Champagne" && ["Pinot noir", "Pinot meunier"].includes(grapes[0])) p.c = 2;  // blanc de noirs
+    }
+  }
+  if (named !== null) p.s = named;
+  // Couleur fixée avant la garde : un rouge évolué aux tanins fondus reste un rouge.
+  const red = type === "Rouge" || (type === "Fortifié" && p.t >= 1);
+  const white = !red && !["Rosé", "Champagne rosé", "Effervescent rosé"].includes(type);
+  if (still && p.s >= 2 && p.doux) { p.g = p.doux.g; p.evo = tags(p.doux.evo); }
+
+  // Garde : la durée de la fiche prime ; l'évolution aromatique seulement pour les vins de garde (> 5 ans).
+  let stage = null;
+  const year = Number(wine.year);
+  const garde = wine.garde ?? p.g?.[1];
+  if (Number.isInteger(year) && garde) {
+    const age = Number(today.slice(0, 4)) - year;
+    stage = age < garde / 3 ? "jeune" : age < garde ? "maturité" : "évolué";
+    // Les tanins se fondent, sans disparaître : un rouge garde au moins des tanins souples.
+    const floor = Math.min(p.t, 1);
+    if (age >= garde / 2) p.t = Math.max(floor, p.t - 1);
+    if (stage === "évolué") {
+      p.t = Math.max(floor, p.t - 1);
+      if (p.g?.[1] > 5 && p.evo.length) p.ar = [...p.ar.filter((x) => x !== "fruite"), ...p.evo];
+    }
+  }
+  return { ...p, ar: new Set(p.ar), b: Boolean(p.b), red, white, stage, type, grapes, inferred, region, app };
+}
+
+const CORPS = ["", "léger", "moyen", "corsé"];
+const TANINS = ["sans tanins", "tanins souples", "tanins moyens", "tanins fermes"];
+const ACIDITE = ["", "acidité douce", "acidité fraîche", "acidité vive"];
+const SUCRE = ["sec", "demi-sec", "moelleux", "liquoreux"];
+
+/** Résumé lisible d'un profil. */
+export function describe(p) {
+  const parts = [CORPS[p.c]];
+  if (p.t || p.type === "Rouge") parts.push(TANINS[p.t]);
+  parts.push(ACIDITE[p.a], SUCRE[p.s]);
+  if (p.b) parts.push("bulles");
+  const ar = [...p.ar].map((x) => AROMES[x]).filter(Boolean);
+  if (ar.length) parts.push(ar.join(", "));
+  if (p.stage === "évolué") parts.push("vin évolué");
+  return parts.join(" · ");
+}
+
+// --- Règles d'accord ---------------------------------------------------------------------------------
+
+const MIN_SCORE = 8;
+
+/** Note d'un accord (null = à éviter) et raisons, la plus forte d'abord. */
+export function score(p, plat) {
+  const d = PROFILS[plat];
+  const m = d.m;
+  const why = [];
+  let s = 10;
+  const add = (n, text) => { s += n; if (n > 0 && text) why.push([n, text]); };
+  const sweet = p.s >= 2;
+  const dessert = d.family === "dessert";
+  const red = p.red;
+
+  // 4. Le vin doit être plus sucré que le dessert ; chocolat : vin doux aux notes de cacao seulement.
+  if (dessert) {
+    const need = m.has("d3") ? 3 : m.has("d2") ? 2 : 1;
+    if (p.s < need) return null;
+    if (m.has("chocolat")) {
+      if (!p.ar.has("cacao") && !(red && sweet)) return null;
+      add(3, "vin doux aux notes de cacao, pour le chocolat");
+    } else add(2, "plus sucré que le dessert");
+  } else if (sweet) {
+    // Un vin doux avec un plat salé : seulement quand le sucre répond à quelque chose.
+    if (m.has("bleu")) add(6, "le sucre répond au sel du bleu");
+    else if (red) return null;
+    else if (m.has("riche")) add(6, "le sucre répond au fondant du foie gras");
+    else if (m.has("lave")) add(3, "un vin doux tient tête au fromage puissant");
+    else if (m.has("piquant") && p.s === 2) add(1, "le sucre calme le piquant");
+    else if (m.has("sucresale") && p.s === 2) add(1, "sucre contre sucré-salé");
+    else return null;
+  } else if (p.s === 1) {
+    if (m.has("piquant")) add(2, "un peu de sucre calme le piquant");
+    else if (m.has("sucresale")) add(2, "un vin tendre pour le sucré-salé");
+    else if (m.has("lave")) add(3, "blanc tendre et aromatique face au fromage puissant");
+    else if (m.has("riche")) add(3, "vin tendre et gras pour le foie gras");
+    else s -= 1;
+  }
+
+  // 1. L'intensité du plat va avec le corps du vin (vins doux jugés au sucre ; les bulles allègent).
+  if (!sweet && !dessert) {
+    const gap = Math.abs(p.c - d.i);
+    if (gap >= 2) return null;
+    s -= (p.b ? 1 : 1.5) * gap;
+  }
+
+  // 2. Tanins : l'iodé et l'œuf les rendent métalliques ; il leur faut protéines et gras.
+  if (m.has("iode") && (red || p.t >= 2)) return null;
+  if (red) {
+    if (m.has("oeuf") && p.t >= 2) return null;
+    if (m.has("oeuf") && !m.has("vinrouge")) s -= 2;
+    if (d.family === "poisson") {
+      if (!m.has("chair") || p.t >= 2 || p.c >= 3) return null;
+      add(1, "rouge léger peu tannique : passe avec ce poisson charnu");
+    }
+    if (m.has("amer") || m.has("riche")) return null;
+    if (d.family === "viande rouge" && p.c >= 2 && d.g >= 1) {
+      add(2, p.t >= 2 ? "les tanins s'appuient sur la viande" : "un rouge charpenté pour la viande");
+    }
+    if (m.has("lave")) s -= 3;
+    if (m.has("lait")) s -= p.t >= 2 ? 3 : 1;
+    if (m.has("bleu")) s -= 3;
+    if (m.has("chevre")) s -= 2;
+    if (m.has("piquant") && p.t >= 2) s -= 4;
+    if (m.has("sucresale") && p.t >= 3) s -= 2;
+    if (m.has("creme")) s -= 1.5;
+    if (p.t <= 1 && p.c <= 2 && !m.has("creme") && (d.family === "viande blanche" || (d.family === "entrée" && m.has("sale")))) {
+      add(1.5, d.family === "entrée" ? "rouge souple pour la charcuterie" : "rouge souple pour la volaille et le porc");
+    }
+  } else if (d.family === "viande rouge" && !m.has("vinjaune")) {
+    if (d.i === 3 && !sweet) return null;
+    s -= 3;
+  }
+
+  if (!sweet) {
+    // 3. Acidité : au moins celle du plat ; elle allège la crème et la friture.
+    if (m.has("acide2") && p.a < 3) return null;
+    if (m.has("acide") && p.a < 2) s -= 3;
+    if ((m.has("creme") || m.has("friture")) && !red) {
+      if (p.a === 3) add(1.5, `l'acidité allège ${m.has("creme") ? "la crème" : "la friture"}`);
+      else if (p.a === 1) s -= 1.5;
+    }
+    if (m.has("creme") && p.white && !p.b && (p.c === 3 || p.ar.has("beurre") || p.ar.has("boise"))) add(2, "un blanc ample pour la sauce à la crème");
+    if (m.has("iode") && !red && p.a === 3) add(1.5, "un vin vif pour l'iodé");
+    if (m.has("chevre") && p.a === 3 && !red) add(2.5, "l'acidité répond au chèvre");
+    if (m.has("bleu")) s -= 2;
+    if (m.has("riche") && p.s === 0 && !p.b) s -= 2;
+
+    // 6. Piquant : ni tanins ni alcool ; un vin aromatique aide, un vin sec et neutre souffre.
+    const aromatic = p.white && (p.ar.has("epice") || p.ar.has("floral") || p.ar.has("exotique"));
+    if (m.has("piquant")) {
+      if (p.c === 3) s -= 2;
+      if (aromatic) add(2, "un vin aromatique face aux épices");
+      else if (p.s === 0) s -= 1.5;
+    }
+    if (m.has("sucresale") && p.s === 0) s -= 1;
+    // Plat amer ou végétal (asperges…) : blanc sec aromatique, sans bois.
+    if (m.has("amer")) {
+      if (p.ar.has("boise") || !p.white) s -= 2;
+      if (p.ar.has("vegetal") || p.ar.has("floral")) add(2, "un blanc aromatique pour un légume difficile");
+    }
+    // 7. Une sauce au vin appelle un vin du même style.
+    if (m.has("vinrouge")) {
+      if (!red) return null;
+      add(0.5, "un rouge, comme dans la sauce");
+    }
+    if (m.has("vinblanc")) {
+      if (p.white && !p.b) add(1, "un blanc, comme dans la sauce");
+      else if (p.t >= 2) s -= 2;
+    }
+    if (m.has("vinjaune")) {
+      if (p.ar.has("oxydatif")) add(5, "vin oxydatif, comme la sauce au vin jaune");
+      else if (red) return null;
+    }
+  }
+  // Bulles : rafraîchissent le salé, la friture, l'iodé et le gras du foie gras.
+  if (p.b) {
+    if (m.has("riche")) add(3, "les bulles allègent le gras");
+    else if (m.has("friture") || m.has("sale") || m.has("iode")) add(1.5, "les bulles rafraîchissent");
+  }
+
+  // 8. Arômes qui se répondent.
+  const shared = d.ar.filter((x) => p.ar.has(x));
+  if (shared.length) add(Math.min(3, 1.5 * shared.length), `arômes qui se répondent : ${shared.map((x) => AROMES[x]).join(", ")}`);
+
+  // 9. Plat de la même région : petit bonus, qui départage seulement.
+  if (TERROIRS[p.region.key]?.includes(plat)) add(1, "");
+
+  why.sort((x, y) => y[0] - x[0]);
+  return { score: s, why: why.map(([, text]) => text) };
+}
+
+const label = (p) => {
+  const where = p.app ? p.app.label : p.region.key !== "autre" ? p.region.label : "";
+  if (p.grapes.length && !p.inferred) return p.grapes.join(", ") + (where ? ` (${where})` : "");
+  if (p.type === "Rouge" || p.type === "Blanc") return [where, p.type.toLowerCase()].filter(Boolean).join(", ");
+  return [p.type, where].filter(Boolean).join(", ");
+};
+
+// Variété : au plus trois plats par famille de plats principaux, deux pour les autres, tant que possible.
+const MAIN = new Set(["poisson", "viande blanche", "viande rouge"]);
+
+/** Plats pour un vin : les meilleurs accords, variés. */
+export function pairingsFor(wine, count = 6, today = undefined) {
+  const p = profileOf(wine, today);
+  const ranked = Object.keys(PROFILS).map((plat) => ({ plat, r: score(p, plat) }))
+    .filter((x) => x.r && x.r.score >= MIN_SCORE).sort((x, y) => y.r.score - x.r.score);
+  const picked = [];
+  const perFamily = new Map();
+  for (const pass of [0, 1]) {
+    for (const { plat } of ranked) {
+      if (picked.length === count) break;
+      const f = PLATS[plat];
+      const cap = pass ? Infinity : MAIN.has(f) ? 3 : 2;
+      if (picked.includes(plat) || (perFamily.get(f) || 0) >= cap) continue;
+      picked.push(plat);
+      perFamily.set(f, (perFamily.get(f) || 0) + 1);
+    }
+  }
+  const why = Object.fromEntries(ranked.filter((x) => picked.includes(x.plat)).map((x) => [x.plat, x.r.why[0] || "corps et intensité équilibrés"]));
+  return { plats: picked, why, reason: label(p), description: describe(p) };
+}
+
+const goutOf = (s) => (s === 0 ? "sec" : s === 1 ? "demi-sec" : "doux");
+
+/** Vins de la cave (en stock) pour un plat : meilleur accord d'abord, le goût choisi passe devant à accord égal. */
+export function winesFor(plat, wines, gout = null, today = undefined) {
+  const found = [];
   for (const wine of wines) {
     if (!wine.bottles) continue;
-    const region = regionOf(wine.region || "");
-    const grapes = grapesOf(wine.grape);
-    const grape = grapes.find((g) => grapePlats(g, wine.type).includes(plat))
-      ?? (lightPlats(grapes, region, wine.type).includes(plat) ? `${grapes.find((g) => g in LEGERS)}, rouge léger` : undefined);
-    const why = grape ? grape
-      : regionPlats(region, wine.type).includes(plat) ? region.label
-        : (TYPES[wine.type] || TYPES.Autre)[1].includes(plat) ? wine.type : null;
-    if (!why) continue;
-    const score = grape ? 3 : why === region.label ? 2 : 1;
+    const p = profileOf(wine, today);
+    const r = score(p, plat);
+    if (!r || r.score < MIN_SCORE) continue;
+    const liked = gout && goutOf(p.s) === gout ? 3 : 0;
     const ready = wine.alert && wine.alert.status !== "ok" ? 1 : 0;
-    scored.push({ wine, why, score, ready });
+    found.push({ wine, why: r.why[0] || "corps et intensité équilibrés", score: r.score, rank: r.score + liked, ready });
   }
-  return scored.sort((a, b) => b.score - a.score || b.ready - a.ready || a.wine.name.localeCompare(b.wine.name, "fr"));
+  return found.sort((a, b) => b.rank - a.rank || b.ready - a.ready || a.wine.name.localeCompare(b.wine.name, "fr"));
 }

@@ -650,6 +650,8 @@ function toggleBreakdown(open) {
 let accordsTab = "wine";
 let accordsWine = null;   // id du vin choisi
 let accordsDish = null;   // plat choisi
+const GOUT_KEY = "pikrat-gout";  // goût personnel (sec, demi-sec, doux), propre à l'appareil
+let accordsGout = localStorage.getItem(GOUT_KEY) || "sec";
 
 const wineLabel = (w) => {
   const same = data.wines.filter((o) => o.name === w.name && o.year === w.year);
@@ -675,6 +677,8 @@ function accordsRow(main, side, onClick = null) {
 
 function renderAccords() {
   for (const tab of document.querySelectorAll("[data-accords-tab]")) tab.setAttribute("aria-selected", tab.dataset.accordsTab === accordsTab);
+  $("accordsGout").hidden = accordsTab !== "dish";
+  for (const b of document.querySelectorAll("[data-gout]")) b.setAttribute("aria-checked", b.dataset.gout === accordsGout);
   const input = $("accordsInput");
   const body = $("accordsBody");
   let note = "";
@@ -687,18 +691,18 @@ function renderAccords() {
     if (wine) {
       const found = pairingsFor(wine);
       note = `D'après ${found.reason}${found.description ? ` : ${found.description}` : ""}.`;
-      rows = found.plats.map((p) => accordsRow(p, PLATS[p]));
+      rows = found.plats.map((p) => accordsRow(p, found.why[p]));
     } else note = "Choisissez un vin pour voir les plats qui l'accompagnent.";
   } else {
     input.placeholder = "Quel plat ? (ex : côte de bœuf)";
     input.setAttribute("aria-label", "Plat");
     input.value = accordsDish || "";
     if (accordsDish) {
-      const found = winesFor(accordsDish, data.wines);
+      const found = winesFor(accordsDish, data.wines, accordsGout);
       note = found.length ? `${plural(found.length, "vin")} de la cave avec ${accordsDish.toLowerCase()} :`
         : `Aucun vin de la cave ne va avec ${accordsDish.toLowerCase()}.`;
       rows = found.map(({ wine, why }) => accordsRow(`${wineLabel(wine)} · ${plural(wine.bottles, "bouteille")}`,
-        (isAlert(wine) ? "à boire · " : "") + `d'après ${why}`, () => { toggleAccords(false); openModal(wine); }));
+        (isAlert(wine) ? "à boire · " : "") + why, () => { toggleAccords(false); openModal(wine); }));
     } else note = "Choisissez un plat pour voir quelles bouteilles ouvrir.";
   }
   $("accordsNote").textContent = note;
@@ -1280,6 +1284,9 @@ $("accordsBtn").addEventListener("click", () => toggleAccords(true));
 document.querySelector("[data-close-accords]").addEventListener("click", () => toggleAccords(false));
 for (const tab of document.querySelectorAll("[data-accords-tab]")) {
   tab.addEventListener("click", () => { accordsTab = tab.dataset.accordsTab; renderAccords(); });
+}
+for (const b of document.querySelectorAll("[data-gout]")) {
+  b.addEventListener("click", () => { accordsGout = b.dataset.gout; localStorage.setItem(GOUT_KEY, accordsGout); renderAccords(); });
 }
 setupCombo($("accordsInput"), $("accordsList"), {
   source: () => (accordsTab === "wine"
