@@ -27,6 +27,7 @@ FILES = {
     "/carte.js": ("carte.js", "text/javascript; charset=utf-8"),
     "/native.js": ("native.js", "text/javascript; charset=utf-8"),
     "/accords.js": ("accords.js", "text/javascript; charset=utf-8"),
+    "/accords-base.js": ("accords-base.js", "text/javascript; charset=utf-8"),
     "/alerts.js": ("alerts.js", "text/javascript; charset=utf-8"),
     "/google.js": ("google.js", "text/javascript; charset=utf-8"),
     "/share.js": ("share.js", "text/javascript; charset=utf-8"),

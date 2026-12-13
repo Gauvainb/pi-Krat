@@ -13,7 +13,7 @@ de leur garde. Deux éditions, la même interface :
 Dans les deux cas, avec Google Sheets, Gemini peut modifier la cave depuis un téléphone
 (« j'ai ouvert le Riesling ce soir »).
 
-**Dernière version : [v1.0](https://github.com/Gauvainb/pi-Krat/releases/latest).**
+**Dernière version : [v1.1](https://github.com/Gauvainb/pi-Krat/releases/latest).**
 
 <p align="center">
   <img src="docs/mobile.png" width="300" alt="Pi-Krat sur mobile : liste des vins, stock et alertes de garde">
@@ -61,6 +61,10 @@ l'essentiel pour vous, d'autres applis le font très bien.
   et un filtre dédié.
 - **Répartition** des bouteilles par type et par millésime (graphique en anneau), et par région sur une
   carte de France des régions viticoles : touchez une ligne ou une région pour la situer (hors France : « Autre »).
+- **Accords mets-vins** (hors ligne) : page « Accords » par vin ou par plat, et « Que manger avec ? »
+  sur la fiche d'un vin. Chaque vin a un profil (corps, tanins, acidité, sucre, bulles, arômes) tiré
+  du cépage, de l'appellation, du nom et de l'âge ; des règles de sommelier le comparent à ~190 plats
+  et expliquent chaque accord. Choix « Mon goût » (sec, demi-sec, liquoreux) pour classer les bouteilles.
 - **Export / import** : la cave dans un fichier daté (sauvegarde, changement d'appareil) ;
   import en fusion (les bouteilles s'additionnent) ou en remplacement, fichier vérifié en entier avant
   toute écriture.
@@ -92,7 +96,7 @@ l'essentiel pour vous, d'autres applis le font très bien.
 
 Android 8 minimum, installation hors store.
 
-1. Sur le téléphone, télécharger `pikrat-v1.0.apk` depuis la
+1. Sur le téléphone, télécharger `pikrat-v1.1.apk` depuis la
    [dernière version](https://github.com/Gauvainb/pi-Krat/releases/latest), l'ouvrir et autoriser
    l'installation (Android le demande pour une appli hors store).
 2. Au premier lancement, la cave est **sur ce téléphone** : ajoutez vos vins, ou importez une cave
@@ -111,7 +115,7 @@ On peut revenir à tout moment à la cave du téléphone (elle est gardée à pa
 feuille sans refaire l'assistant. La cave du téléphone se sauvegarde avec **Exporter** (menu Partager
 d'Android : Drive, mail…), et ce fichier s'importe aussi dans l'installation à la maison.
 
-La v1.0 est signée avec une clé de test : une future version publiée sur un store ne s'installera pas
+Les versions 1.x sont signées avec une clé de test : une future version publiée sur un store ne s'installera pas
 par-dessus. Il faudra exporter la cave, désinstaller, puis réimporter.
 
 ## Format de la feuille

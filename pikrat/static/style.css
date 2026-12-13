@@ -214,7 +214,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .breakdown-inner { max-width: 480px; margin: 0 auto; padding: 28px 22px 40px; }
 .segmented { display: flex; margin-top: 26px; padding: 4px; border-radius: 22px; background: var(--field); border: 1px solid var(--field-line); }
 .segmented button { flex: 1; height: 38px; border-radius: 18px; font-size: 13px; color: var(--muted); }
-.segmented button[aria-selected="true"] { color: var(--gold); font-weight: 500; background: var(--sel); }
+.segmented button[aria-selected="true"], .segmented button[aria-checked="true"] { color: var(--gold); font-weight: 500; background: var(--sel); }
 .donut { width: 180px; height: 180px; margin: 34px auto 0; border-radius: 50%; display: grid; place-items: center; }
 .donut-hole { width: 130px; height: 130px; border-radius: 50%; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
 .donut-hole .stats-num { font-size: 46px; }
@@ -392,6 +392,9 @@ button.breakdown-row[aria-pressed="true"] { background: var(--sel); }
 
 /* GAU-43 : accords mets-vins. */
 .accords-search { margin-top: 22px; }
+.accords-gout { margin-top: 18px; }
+.accords-gout .region-note { margin: 0 0 6px 4px; text-align: left; }
+.accords-gout .segmented { margin-top: 0; }
 #accordsNote { margin-top: 16px; text-align: left; }
 .accords-row { display: flex; align-items: baseline; gap: 12px; padding: 13px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
 .accords-row:last-child { border-bottom: 0; }
