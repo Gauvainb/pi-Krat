@@ -41,6 +41,13 @@ test("un vin : cépage d'abord, puis région, puis type ; 6 plats variés", () =
   assert.ok(moelleux.plats.includes("Tarte Tatin") && moelleux.plats.includes("Foie gras mi-cuit"));
   assert.ok(!moelleux.plats.includes("Sandre au beurre blanc"));
 
+  // Le style prime sur le cépage : pas de coq au vin avec un champagne de pinot noir.
+  const champagne = pairingsFor({ name: "Blanc de noirs", type: "Champagne", region: "Champagne", grape: "Pinot noir" });
+  assert.equal(champagne.reason, "Champagne");
+  assert.equal(champagne.plats[0], "Gougères");
+  assert.ok(!champagne.plats.includes("Coq au vin"), champagne.plats.join());
+  assert.equal(winesFor("Coq au vin", [{ name: "Blanc de noirs", type: "Champagne", region: "Champagne", grape: "Pinot noir", bottles: 1 }]).length, 0);
+
   const inconnu = pairingsFor({ name: "Y", type: "Rosé", region: "Mendoza", grape: "" });
   assert.equal(inconnu.reason, "Rosé");
   assert.ok(inconnu.plats.includes("Salade niçoise"));

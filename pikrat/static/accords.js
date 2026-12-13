@@ -1,5 +1,6 @@
 // GAU-43 : accords mets-vins, hors ligne. Base écrite à la main, relue par l'utilisateur.
-// Un vin trouve ses plats par son cépage, sinon sa région (clé de regions.js), sinon son type.
+// Un vin tranquille trouve ses plats par son cépage, puis sa région (clé de regions.js), puis son type.
+// Bulles, moelleux, rosés… : le style prime, donc type et région en alternance, le cépage ne compte pas.
 import { fold } from "./cellar.js";
 import { regionOf } from "./regions.js";
 
@@ -238,13 +239,10 @@ const FAMILIES = {
 };
 const fitsType = (plat, type) => (FAMILIES[type] || ["entrée", "poisson", "viande blanche", "fromage", "dessert"]).includes(PLATS[plat]);
 const regionPlats = (region, type) => (REGIONS[region.key] || []).filter((p) => fitsType(p, type));
-// Les listes des cépages supposent un vin tranquille de leur couleur : un rosé de mourvèdre ne se boit pas
-// avec une daube, un moelleux de chenin pas avec un sandre. Hors de ce cas, on filtre aussi par type.
+// Les listes des cépages supposent un vin tranquille de leur couleur : un champagne de pinot noir ne se boit
+// pas avec un coq au vin, un rosé de mourvèdre pas avec une daube. Hors de ce cas, le cépage est ignoré.
 const RED = new Set(Object.keys(CEPAGES).slice(Object.keys(CEPAGES).indexOf("Pinot noir")));
-const grapePlats = (grape, type) => {
-  const usual = RED.has(grape) ? type === "Rouge" : type === "Blanc";
-  return CEPAGES[grape][1].filter((p) => usual || fitsType(p, type));
-};
+const grapePlats = (grape, type) => (RED.has(grape) ? type === "Rouge" : type === "Blanc") ? CEPAGES[grape][1] : [];
 
 /** Cépages de la base trouvés dans la cellule « Cépage » (plusieurs, séparés par des virgules). */
 export function grapesOf(text) {
@@ -257,16 +255,18 @@ export function grapesOf(text) {
   return found;
 }
 
-/** Plats pour un vin : par cépage, sinon région, sinon type ; au plus deux par famille tant que possible. */
+/** Plats pour un vin : cépage, région puis type (vin tranquille) ou type et région alternés (autres) ; au plus deux par famille tant que possible. */
 export function pairingsFor(wine, count = 6) {
-  const grapes = grapesOf(wine.grape);
+  const grapes = grapesOf(wine.grape).filter((g) => grapePlats(g, wine.type).length);
   const region = regionOf(wine.region || "");
   const lists = grapes.map((g) => grapePlats(g, wine.type));
   // Plusieurs cépages : on les alterne (assemblage).
   const byGrape = [];
   for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (l[i]) byGrape.push(l[i]);
   const type = TYPES[wine.type] || TYPES.Autre;
-  const pool = [...new Set([...byGrape, ...regionPlats(region, wine.type), ...type[1]])];
+  const still = wine.type === "Rouge" || wine.type === "Blanc";
+  const pool = [...new Set(still ? [...byGrape, ...regionPlats(region, wine.type), ...type[1]]
+    : type[1].flatMap((p, i) => [p, regionPlats(region, wine.type)[i]]).concat(regionPlats(region, wine.type)).filter(Boolean))];
   const picked = [];
   const perFamily = new Map();
   for (const pass of [2, Infinity]) {
@@ -277,7 +277,8 @@ export function pairingsFor(wine, count = 6) {
       perFamily.set(PLATS[p], (perFamily.get(PLATS[p]) || 0) + 1);
     }
   }
-  const reason = grapes.length ? grapes.join(", ") : regionPlats(region, wine.type).length ? region.label : wine.type;
+  const reason = grapes.length ? grapes.join(", ")
+    : still && regionPlats(region, wine.type).length ? region.label : wine.type;
   const description = grapes.length ? grapes.map((g) => CEPAGES[g][0]).join(" · ") : type[0];
   return { plats: picked, reason, description };
 }
