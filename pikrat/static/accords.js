@@ -313,7 +313,10 @@ export function pairingsFor(wine, count = 6, today = undefined) {
 
 const goutOf = (s) => (s === 0 ? "sec" : s === 1 ? "demi-sec" : "doux");
 
-/** Vins de la cave (en stock) pour un plat : meilleur accord d'abord, le goût choisi passe devant à accord égal. */
+/**
+ * Vins de la cave (en stock) pour un plat, meilleur accord d'abord. Avec un goût choisi, les vins de ce goût
+ * passent tous devant (liked) ; les autres suivent, pour quand aucun vin du goût ne va avec le plat.
+ */
 export function winesFor(plat, wines, gout = null, today = undefined) {
   const found = [];
   for (const wine of wines) {
@@ -321,9 +324,8 @@ export function winesFor(plat, wines, gout = null, today = undefined) {
     const p = profileOf(wine, today);
     const r = score(p, plat);
     if (!r || r.score < MIN_SCORE) continue;
-    const liked = gout && goutOf(p.s) === gout ? 3 : 0;
     const ready = wine.alert && wine.alert.status !== "ok" ? 1 : 0;
-    found.push({ wine, why: r.why[0] || "corps et intensité équilibrés", score: r.score, rank: r.score + liked, ready });
+    found.push({ wine, why: r.why[0] || "corps et intensité équilibrés", score: r.score, liked: goutOf(p.s) === gout, ready });
   }
-  return found.sort((a, b) => b.rank - a.rank || b.ready - a.ready || a.wine.name.localeCompare(b.wine.name, "fr"));
+  return found.sort((a, b) => b.liked - a.liked || b.score - a.score || b.ready - a.ready || a.wine.name.localeCompare(b.wine.name, "fr"));
 }

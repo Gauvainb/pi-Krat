@@ -652,6 +652,8 @@ let accordsWine = null;   // id du vin choisi
 let accordsDish = null;   // plat choisi
 const GOUT_KEY = "pikrat-gout";  // goût personnel (sec, demi-sec, doux), propre à l'appareil
 let accordsGout = localStorage.getItem(GOUT_KEY) || "sec";
+const ACCORDS_MAX = 8;  // les meilleurs accords seulement, pas toute la cave
+const GOUT_WORDS = { "sec": ["secs", "sec"], "demi-sec": ["demi-secs", "demi-sec"], "doux": ["moelleux ou liquoreux", "moelleux ou liquoreux"] };
 
 const wineLabel = (w) => {
   const same = data.wines.filter((o) => o.name === w.name && o.year === w.year);
@@ -699,10 +701,19 @@ function renderAccords() {
     input.value = accordsDish || "";
     if (accordsDish) {
       const found = winesFor(accordsDish, data.wines, accordsGout);
-      note = found.length ? `${plural(found.length, "vin")} de la cave avec ${accordsDish.toLowerCase()} :`
-        : `Aucun vin de la cave ne va avec ${accordsDish.toLowerCase()}.`;
-      rows = found.map(({ wine, why }) => accordsRow(`${wineLabel(wine)} · ${plural(wine.bottles, "bouteille")}`,
-        (isAlert(wine) ? "à boire · " : "") + why, () => { toggleAccords(false); openModal(wine); }));
+      const dish = accordsDish.toLowerCase();
+      const [several, one] = GOUT_WORDS[accordsGout];
+      const liked = found.filter((f) => f.liked).slice(0, ACCORDS_MAX);
+      const others = found.filter((f) => !f.liked).slice(0, ACCORDS_MAX);
+      const row = ({ wine, why }) => accordsRow(`${wineLabel(wine)} · ${plural(wine.bottles, "bouteille")}`,
+        (isAlert(wine) ? "à boire · " : "") + why, () => { toggleAccords(false); openModal(wine); });
+      // Le goût choisi d'abord ; s'il n'a rien de bon pour ce plat, on le dit au lieu de proposer l'opposé en silence.
+      if (!found.length) note = `Aucun vin de la cave ne va avec ${dish}.`;
+      else if (liked.length) note = `Vos vins ${several} avec ${dish} :`;
+      else note = `Aucun vin ${one} de la cave ne va avec ${dish}. Meilleurs accords dans les autres styles :`;
+      rows = liked.map(row);
+      if (liked.length && others.length) rows.push(el("div", "accords-group", "Autres bons accords"));
+      rows.push(...others.slice(0, liked.length ? 3 : ACCORDS_MAX).map(row));
     } else note = "Choisissez un plat pour voir quelles bouteilles ouvrir.";
   }
   $("accordsNote").textContent = note;

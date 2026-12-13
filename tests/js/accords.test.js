@@ -130,7 +130,11 @@ test("un plat : règles de sommelier, épuisés exclus", () => {
   assert.ok(!ids("Côte de bœuf grillée").includes(11));  // épuisé
 });
 
-test("goût personnel : à accord proche, le goût choisi passe devant", () => {
+test("goût personnel : les vins du goût choisi d'abord, jamais un vin doux forcé sur un plat salé", () => {
+  const flambee = winesFor("Tarte flambée", CAVE, "doux", TODAY);
+  assert.ok(flambee.length && flambee.every((f) => !f.liked), flambee.map((f) => f.wine.name).join());  // aucun liquoreux ne va
+  const fg = winesFor("Foie gras mi-cuit", CAVE, "sec", TODAY);
+  assert.ok(fg.findIndex((f) => !f.liked) > fg.findIndex((f) => f.liked));  // groupe « mon goût » en tête
   const sec = ids("Foie gras mi-cuit", "sec");
   assert.ok(sec.indexOf(1) < sec.indexOf(5), sec.join());  // champagne brut avant le gewurztraminer demi-sec
   assert.equal(ids("Foie gras mi-cuit", "doux")[0], 4);
