@@ -203,6 +203,7 @@ export function score(p, plat) {
       add(2, p.t >= 2 ? "les tanins s'appuient sur la viande" : "un rouge charpenté pour la viande");
     }
     if (m.has("lave")) s -= 3;
+    if (m.has("dur") && p.t >= 1) add(1, "un fromage affiné supporte les tanins");
     if (m.has("lait")) s -= p.t >= 2 ? 3 : 1;
     if (m.has("bleu")) s -= 3;
     if (m.has("chevre")) s -= 2;
@@ -288,8 +289,9 @@ const MAIN = new Set(["poisson", "viande blanche", "viande rouge"]);
 /** Plats pour un vin : les meilleurs accords, variés. */
 export function pairingsFor(wine, count = 6, today = undefined) {
   const p = profileOf(wine, today);
+  // Seulement les plats qui ont une vraie raison d'aller avec ce vin (pas juste « rien ne cloche »).
   const ranked = Object.keys(PROFILS).map((plat) => ({ plat, r: score(p, plat) }))
-    .filter((x) => x.r && x.r.score >= MIN_SCORE).sort((x, y) => y.r.score - x.r.score);
+    .filter((x) => x.r && x.r.score >= MIN_SCORE && x.r.why.length).sort((x, y) => y.r.score - x.r.score);
   const picked = [];
   const perFamily = new Map();
   for (const pass of [0, 1]) {
@@ -302,7 +304,7 @@ export function pairingsFor(wine, count = 6, today = undefined) {
       perFamily.set(f, (perFamily.get(f) || 0) + 1);
     }
   }
-  const why = Object.fromEntries(ranked.filter((x) => picked.includes(x.plat)).map((x) => [x.plat, x.r.why[0] || "corps et intensité équilibrés"]));
+  const why = Object.fromEntries(ranked.filter((x) => picked.includes(x.plat)).map((x) => [x.plat, x.r.why[0]]));
   return { plats: picked, why, reason: label(p), description: describe(p) };
 }
 
