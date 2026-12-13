@@ -104,7 +104,7 @@ export function profileOf(wine, today = new Date().toISOString().slice(0, 10)) {
   if (named !== null) p.s = named;
   // Couleur fixée avant la garde : un rouge évolué aux tanins fondus reste un rouge.
   const red = type === "Rouge" || (type === "Fortifié" && p.t >= 1);
-  const white = !red && !["Rosé", "Champagne rosé", "Effervescent rosé"].includes(type);
+  const white = !red && !["Rosé", "Champagne rosé", "Effervescent rosé", "Orange"].includes(type);
   if (still && p.s >= 2 && p.doux) { p.g = p.doux.g; p.evo = tags(p.doux.evo); }
 
   // Garde : la durée de la fiche prime ; l'évolution aromatique seulement pour les vins de garde (> 5 ans).
@@ -164,7 +164,8 @@ export function score(p, plat) {
     if (m.has("chocolat")) {
       if (!p.ar.has("cacao") && !(red && sweet)) return null;
       add(3, "vin doux aux notes de cacao, pour le chocolat");
-    } else add(2, "plus sucré que le dessert");
+    } else if (red && !d.ar.includes("fruite")) return null;  // rouge doux : chocolat ou fruits rouges seulement
+    else add(2, red ? "rouge doux et fruité pour les fruits rouges" : "plus sucré que le dessert");
   } else if (sweet) {
     // Un vin doux avec un plat salé : seulement quand le sucre répond à quelque chose.
     if (m.has("bleu")) add(6, "le sucre répond au sel du bleu");
@@ -211,7 +212,7 @@ export function score(p, plat) {
     if (m.has("sucresale") && p.t >= 3) s -= 2;
     if (m.has("creme")) s -= 1.5;
     if (p.t <= 1 && p.c <= 2 && !m.has("creme") && (d.family === "viande blanche" || (d.family === "entrée" && m.has("sale")))) {
-      add(1.5, d.family === "entrée" ? "rouge souple pour la charcuterie" : "rouge souple pour la volaille et le porc");
+      add(1, d.family === "entrée" ? "rouge souple pour la charcuterie" : "rouge souple pour la volaille et le porc");
     }
   } else if (d.family === "viande rouge" && !m.has("vinjaune")) {
     if (d.i === 3 && !sweet) return null;
@@ -222,6 +223,8 @@ export function score(p, plat) {
     // 3. Acidité : au moins celle du plat ; elle allège la crème et la friture.
     if (m.has("acide2") && p.a < 3) return null;
     if (m.has("acide") && p.a < 2) s -= 3;
+    if (m.has("acide") && !m.has("chevre") && !m.has("iode") && p.a === 3) add(1.5, "l'acidité du vin répond à celle du plat");
+    if (!red && !p.white && !p.b && p.type !== "Orange" && d.family === "entrée" && m.has("sale")) add(1.5, "un rosé pour la charcuterie et l'apéritif");
     if ((m.has("creme") || m.has("friture")) && !red) {
       if (p.a === 3) add(1.5, `l'acidité allège ${m.has("creme") ? "la crème" : "la friture"}`);
       else if (p.a === 1) s -= 1.5;
